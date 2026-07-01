@@ -52,7 +52,7 @@ class DatabaseSeeder extends Seeder
             'shop_address'    => 'Main Bazar, Lahore, Pakistan',
             'currency'        => 'PKR',
             'tax_rate'        => '0',
-            'invoice_footer'  => 'Thank you for shopping at Ali Cut Peace!',
+            'receipt_footer'  => 'Thank you for shopping at Ali Cut Peace!',
             'logo_path'       => '',
         ];
         foreach ($defaults as $key => $value) {
