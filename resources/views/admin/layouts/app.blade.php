@@ -13,53 +13,73 @@
     <!-- Sidebar -->
     <nav id="sidebar">
         <div class="sidebar-header">
-            <h3><i class="bi bi-scissors me-2"></i>Ali Cut Peace</h3>
+            <h3><i class="bi bi-gem me-2"></i>Ali Cut Peace</h3>
             <small>Premium Cloth Shop</small>
         </div>
 
         <ul class="components">
+            @if(auth()->user()->hasPermission('dashboard'))
             <li class="{{ request()->routeIs('admin.dashboard*') ? 'active' : '' }}">
                 <a href="{{ route('admin.dashboard') }}"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>
             </li>
+            @endif
 
+            @if(auth()->user()->hasAnyPermission(['categories', 'brands', 'products']))
+            <div class="sidebar-divider"></div>
             <!-- Shop Management -->
             <li class="sidebar-dropdown">
-                <a href="#" onclick="event.preventDefault();var u=this.parentElement.querySelector('ul');if(u){var e=this.getAttribute('aria-expanded')==='true';this.setAttribute('aria-expanded',!e);u.style.display=u.style.display==='block'?'none':'block'}">
+                <a href="#">
                     <i class="bi bi-shop"></i> Shop Management <i class="bi bi-chevron-right menu-arrow"></i>
                 </a>
                 <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.categories*') || request()->routeIs('admin.brands*') || request()->routeIs('admin.products*') ? 'block' : 'none' }}">
+                    @if(auth()->user()->hasPermission('categories'))
                     <li class="{{ request()->routeIs('admin.categories*') ? 'active' : '' }}">
                         <a href="{{ route('admin.categories.index') }}"><i class="bi bi-tags-fill"></i> Categories</a>
                     </li>
+                    @endif
+                    @if(auth()->user()->hasPermission('brands'))
                     <li class="{{ request()->routeIs('admin.brands*') ? 'active' : '' }}">
                         <a href="{{ route('admin.brands.index') }}"><i class="bi bi-bookmark-star-fill"></i> Brands</a>
                     </li>
+                    @endif
+                    @if(auth()->user()->hasPermission('products'))
                     <li class="{{ request()->routeIs('admin.products*') ? 'active' : '' }}">
                         <a href="{{ route('admin.products.index') }}"><i class="bi bi-box-seam-fill"></i> Products</a>
                     </li>
+                    @endif
                 </ul>
             </li>
+            @endif
 
+            @if(auth()->user()->hasAnyPermission(['customers', 'suppliers']))
             <!-- Customers & Suppliers -->
             <li class="sidebar-dropdown">
-                <a href="#" onclick="event.preventDefault();var u=this.parentElement.querySelector('ul');if(u){var e=this.getAttribute('aria-expanded')==='true';this.setAttribute('aria-expanded',!e);u.style.display=u.style.display==='block'?'none':'block'}">
+                <a href="#">
                     <i class="bi bi-people-fill"></i> People <i class="bi bi-chevron-right menu-arrow"></i>
                 </a>
                 <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.customers*') || request()->routeIs('admin.suppliers*') ? 'block' : 'none' }}">
+                    @if(auth()->user()->hasPermission('customers'))
                     <li class="{{ request()->routeIs('admin.customers*') ? 'active' : '' }}">
                         <a href="{{ route('admin.customers.index') }}"><i class="bi bi-person-fill"></i> Customers</a>
                     </li>
+                    @endif
+                    @if(auth()->user()->hasPermission('suppliers'))
                     <li class="{{ request()->routeIs('admin.suppliers*') ? 'active' : '' }}">
                         <a href="{{ route('admin.suppliers.index') }}"><i class="bi bi-truck"></i> Suppliers</a>
                     </li>
+                    @endif
                 </ul>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('purchases'))
             <!-- Purchases -->
             <li class="{{ request()->routeIs('admin.purchases*') ? 'active' : '' }}">
                 <a href="{{ route('admin.purchases.index') }}"><i class="bi bi-cart-plus-fill"></i> Purchases</a>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('sales'))
             <!-- POS / Sales -->
             <li class="{{ request()->routeIs('admin.sales*') && !request()->routeIs('admin.sales.pos') ? 'active' : '' }}">
                 <a href="{{ route('admin.sales.pos') }}"><i class="bi bi-cart-fill"></i> POS Sales</a>
@@ -67,10 +87,12 @@
             <li class="{{ request()->routeIs('admin.sales*') && !request()->routeIs('admin.sales.pos') ? 'active' : '' }}">
                 <a href="{{ route('admin.sales.index') }}"><i class="bi bi-receipt"></i> Sales List</a>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('returns'))
             <!-- Returns -->
             <li class="sidebar-dropdown">
-                <a href="#" onclick="event.preventDefault();var u=this.parentElement.querySelector('ul');if(u){var e=this.getAttribute('aria-expanded')==='true';this.setAttribute('aria-expanded',!e);u.style.display=u.style.display==='block'?'none':'block'}">
+                <a href="#">
                     <i class="bi bi-arrow-return-left"></i> Returns <i class="bi bi-chevron-right menu-arrow"></i>
                 </a>
                 <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.returns.sales*') || request()->routeIs('admin.returns.purchases*') ? 'block' : 'none' }}">
@@ -82,15 +104,19 @@
                     </li>
                 </ul>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('expenses'))
             <!-- Expenses -->
             <li class="{{ request()->routeIs('admin.expenses*') ? 'active' : '' }}">
                 <a href="{{ route('admin.expenses.index') }}"><i class="bi bi-wallet2"></i> Expenses</a>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('barcode'))
             <!-- Barcode -->
             <li class="sidebar-dropdown">
-                <a href="#" onclick="event.preventDefault();var u=this.parentElement.querySelector('ul');if(u){var e=this.getAttribute('aria-expanded')==='true';this.setAttribute('aria-expanded',!e);u.style.display=u.style.display==='block'?'none':'block'}">
+                <a href="#">
                     <i class="bi bi-upc-scan"></i> Barcode <i class="bi bi-chevron-right menu-arrow"></i>
                 </a>
                 <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.barcode.generate*') || request()->routeIs('admin.barcode.search*') ? 'block' : 'none' }}">
@@ -102,10 +128,12 @@
                     </li>
                 </ul>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('reports'))
             <!-- Reports -->
             <li class="sidebar-dropdown">
-                <a href="#" onclick="event.preventDefault();var u=this.parentElement.querySelector('ul');if(u){var e=this.getAttribute('aria-expanded')==='true';this.setAttribute('aria-expanded',!e);u.style.display=u.style.display==='block'?'none':'block'}">
+                <a href="#">
                     <i class="bi bi-bar-chart-fill"></i> Reports <i class="bi bi-chevron-right menu-arrow"></i>
                 </a>
                 <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.reports*') ? 'block' : 'none' }}">
@@ -123,11 +151,21 @@
                     </li>
                 </ul>
             </li>
+            @endif
 
+            @if(auth()->user()->hasPermission('users'))
+            <!-- Users -->
+            <li class="{{ request()->routeIs('admin.users*') ? 'active' : '' }}">
+                <a href="{{ route('admin.users.index') }}"><i class="bi bi-person-gear"></i> Users</a>
+            </li>
+            @endif
+
+            @if(auth()->user()->hasPermission('settings'))
             <!-- Settings -->
             <li class="{{ request()->routeIs('admin.settings*') ? 'active' : '' }}">
                 <a href="{{ route('admin.settings.index') }}"><i class="bi bi-gear-fill"></i> Settings</a>
             </li>
+            @endif
 
             <hr style="border-color: rgba(255,255,255,0.1);">
 
@@ -165,7 +203,7 @@
             </div>
         </nav>
 
-        <div class="p-3">
+        <div class="page-content p-4">
             @if (session('success'))
                 <div class="alert alert-success alert-dismissible fade show">
                     <i class="bi bi-check-circle me-2"></i> {{ session('success') }}

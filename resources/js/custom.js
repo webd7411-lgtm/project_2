@@ -45,4 +45,17 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+
+    // DataTables initialization
+    if (window.$ && $.fn && $.fn.DataTable) {
+        document.querySelectorAll('.datatable').forEach(function (table) {
+            if (!$.fn.dataTable.isDataTable(table)) {
+                $(table).DataTable({
+                    pageLength: 25,
+                    lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                    language: { search: 'Search:' }
+                });
+            }
+        });
+    }
 });

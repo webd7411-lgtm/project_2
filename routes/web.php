@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\BarcodeController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -73,6 +74,10 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::get('/reports/profit', [ReportController::class, 'profit'])->name('reports.profit');
     Route::get('/reports/stock', [ReportController::class, 'stock'])->name('reports.stock');
     Route::get('/reports/expenses', [ReportController::class, 'expenses'])->name('reports.expenses');
+
+    // Users (admin only)
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::put('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.updateRole');
 
     // Settings
     Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');

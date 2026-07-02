@@ -97,6 +97,17 @@
     var taxEl = document.getElementById('tax');
     var grandTotalEl = document.getElementById('grandTotal');
     var searchInput = document.getElementById('searchProduct');
+    var paidAmountInput = document.getElementById('paid_amount');
+    var paymentStatusSelect = document.getElementById('payment_status');
+
+    function autoPaymentStatus() {
+        var paid = parseFloat(paidAmountInput.value) || 0;
+        var totalEl = document.getElementById('grandTotal');
+        var total = parseFloat(totalEl.textContent) || 0;
+        if (paid <= 0) { paymentStatusSelect.value = 'Due'; }
+        else if (paid >= total) { paymentStatusSelect.value = 'Paid'; }
+        else { paymentStatusSelect.value = 'Partial'; }
+    }
 
     window.addToCart = function(id, name, price, discount) {
         discount = discount || 0;
@@ -116,6 +127,16 @@
         if (item) { item.qty = Math.max(1, item.qty + delta); renderCart(); }
     };
 
+    window.changeQtyInput = function(id, val) {
+        var item = cart.find(function(i) { return i.id === id; });
+        if (item) { item.qty = Math.max(1, parseInt(val) || 1); renderCart(); }
+    };
+
+    window.updateDiscount = function(id, val) {
+        var item = cart.find(function(i) { return i.id === id; });
+        if (item) { item.discount = Math.max(0, parseFloat(val) || 0); renderCart(); }
+    };
+
     function renderCart() {
         var html = '';
         var subtotal = 0, discountTotal = 0;
@@ -126,13 +147,15 @@
             discountTotal += disc;
             html += '<div class="cart-item">' +
                 '<div><small class="fw-bold">' + item.name + '</small>' +
-                '<div class="qty-control">' +
+                '<div class="qty-control" style="display:flex;align-items:center;gap:4px;margin-top:4px">' +
                 '<button class="btn btn-sm btn-outline-secondary" onclick="updateQty(' + item.id + ', -1)">-</button>' +
-                '<span class="badge bg-dark">' + item.qty + '</span>' +
+                '<input type="number" class="form-control form-control-sm" value="' + item.qty + '" min="1" onchange="changeQtyInput(' + item.id + ', this.value)" style="width:55px;text-align:center">' +
                 '<button class="btn btn-sm btn-outline-secondary" onclick="updateQty(' + item.id + ', 1)">+</button>' +
                 '</div></div>' +
-                '<div class="text-end"><div>$' + (total - disc).toFixed(2) + '</div>' +
-                '<button class="btn btn-sm btn-danger" onclick="removeFromCart(' + item.id + ')"><i class="bi bi-trash"></i></button>' +
+                '<div class="text-end">' +
+                '<div class="mb-1"><small>Disc: <input type="number" class="form-control form-control-sm d-inline" value="' + item.discount.toFixed(2) + '" min="0" step="0.01" onchange="updateDiscount(' + item.id + ', this.value)" style="width:70px"></small></div>' +
+                '<div>$' + (total - disc).toFixed(2) + '</div>' +
+                '<button class="btn btn-sm btn-danger mt-1" onclick="removeFromCart(' + item.id + ')"><i class="bi bi-trash"></i></button>' +
                 '</div></div>';
         });
         cartItems.innerHTML = html || '<p class="text-muted text-center my-3">Cart is empty</p>';
@@ -141,6 +164,7 @@
         discountTotalEl.textContent = discountTotal.toFixed(2);
         taxEl.textContent = '0.00';
         grandTotalEl.textContent = total.toFixed(2);
+        autoPaymentStatus();
     }
 
     window.clearCart = function() {
@@ -163,7 +187,7 @@
         var subtotal = items.reduce(function(s, i) { return s + (i.price * i.quantity); }, 0);
         var discount = items.reduce(function(s, i) { return s + (i.discount * i.quantity); }, 0);
         var total = subtotal - discount;
-        var paid = parseFloat(document.getElementById('paid_amount').value) || 0;
+        var paid = parseFloat(paidAmountInput.value) || 0;
         fetch('{{ route('admin.sales.store') }}', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
@@ -173,7 +197,7 @@
                 sale_date: '{{ date('Y-m-d') }}',
                 subtotal: subtotal, discount: discount, tax: 0, total: total, paid_amount: paid,
                 payment_method: document.getElementById('payment_method').value,
-                payment_status: document.getElementById('payment_status').value,
+                payment_status: paymentStatusSelect.value,
                 items: items
             })
         })
@@ -206,6 +230,10 @@
                 el.style.display = (name.indexOf(q) !== -1 || barcode.indexOf(q) !== -1) ? '' : 'none';
             });
         });
+    }
+
+    if (paidAmountInput) {
+        paidAmountInput.addEventListener('input', autoPaymentStatus);
     }
 })();
 </script>

@@ -42,39 +42,48 @@
 
 @push('scripts')
 <script>
-$('#barcodeInput').on('keypress', function(e) { if (e.which == 13) searchBarcode(); });
+(function() {
+    var input = document.getElementById('barcodeInput');
+    var result = document.getElementById('barcodeResult');
 
-function searchBarcode() {
-    let barcode = $('#barcodeInput').val().trim();
-    if (!barcode) return;
-    $.ajax({
-        url: '{{ route("admin.barcode.search.product") }}',
-        method: 'POST',
-        data: { _token: '{{ csrf_token() }}', barcode },
-        success: function(res) {
+    if (input) {
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') searchBarcode();
+        });
+    }
+
+    window.searchBarcode = function() {
+        var barcode = input.value.trim();
+        if (!barcode) return;
+        fetch('{{ route("admin.barcode.search.product") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+            body: JSON.stringify({ barcode: barcode })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
             if (res.found) {
-                let p = res.product;
-                $('#barcodeResult').html(`
-                    <div class="alert alert-success">
-                        <h5><i class="bi bi-check-circle"></i> Product Found</h5>
-                        <table class="table table-sm mb-0">
-                            <tr><th>Name:</th><td>${p.name}</td></tr>
-                            <tr><th>Barcode:</th><td><code>${p.barcode}</code></td></tr>
-                            <tr><th>Category:</th><td>${p.category?.name || '-'}</td></tr>
-                            <tr><th>Brand:</th><td>${p.brand?.name || '-'}</td></tr>
-                            <tr><th>Selling Price:</th><td><strong>$${parseFloat(p.selling_price).toFixed(2)}</strong></td></tr>
-                            <tr><th>Stock:</th><td>${p.quantity}</td></tr>
-                        </table>
-                    </div>
-                `);
+                var p = res.product;
+                var cat = p.category ? p.category.name : '-';
+                var brand = p.brand ? p.brand.name : '-';
+                result.innerHTML = '<div class="alert alert-success">' +
+                    '<h5><i class="bi bi-check-circle"></i> Product Found</h5>' +
+                    '<table class="table table-sm mb-0">' +
+                    '<tr><th>Name:</th><td>' + p.name + '</td></tr>' +
+                    '<tr><th>Barcode:</th><td><code>' + p.barcode + '</code></td></tr>' +
+                    '<tr><th>Category:</th><td>' + cat + '</td></tr>' +
+                    '<tr><th>Brand:</th><td>' + brand + '</td></tr>' +
+                    '<tr><th>Selling Price:</th><td><strong>$' + parseFloat(p.selling_price).toFixed(2) + '</strong></td></tr>' +
+                    '<tr><th>Stock:</th><td>' + p.quantity + '</td></tr>' +
+                    '</table></div>';
             } else {
-                $('#barcodeResult').html(`<div class="alert alert-danger"><i class="bi bi-x-circle"></i> ${res.message}</div>`);
+                result.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> ' + res.message + '</div>';
             }
-        },
-        error: function() {
-            $('#barcodeResult').html('<div class="alert alert-danger">Error searching barcode</div>');
-        }
-    });
-}
+        })
+        .catch(function() {
+            result.innerHTML = '<div class="alert alert-danger">Error searching barcode</div>';
+        });
+    };
+})();
 </script>
 @endpush
