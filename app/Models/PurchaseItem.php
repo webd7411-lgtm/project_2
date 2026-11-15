@@ -9,7 +9,15 @@ class PurchaseItem extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['purchase_id', 'product_id', 'quantity', 'cost_price'];
+    protected $fillable = [
+        'purchase_id',
+        'product_id',
+        'quantity',
+        'unit',
+        'unit_quantity',
+        'base_quantity',
+        'cost_price',
+    ];
 
     public function purchase()
     {

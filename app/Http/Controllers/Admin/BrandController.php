@@ -7,6 +7,13 @@ use Illuminate\Http\Request;
 
 class BrandController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:brands.view')->only(['index', 'show']);
+        $this->middleware('permission:brands.create')->only(['create', 'store']);
+        $this->middleware('permission:brands.edit')->only(['edit', 'update']);
+        $this->middleware('permission:brands.delete')->only(['destroy']);
+    }
     public function index()
     {
         $brands = Brand::withCount('products')->latest()->get();
@@ -45,10 +52,12 @@ class BrandController extends Controller
 
     public function destroy(Brand $brand)
     {
-        if ($brand->products()->count() > 0) {
-            return back()->with('error', 'Cannot delete brand with associated products.');
+        $productsCount = $brand->products()->count();
+        if ($productsCount > 0) {
+            return redirect()->route('admin.brands.index')
+                ->with('error', "Brand '{$brand->name}' delete nahi ho sakta kyunke is se {$productsCount} products connect hain.");
         }
         $brand->delete();
-        return redirect()->route('admin.brands.index')->with('success', 'Brand deleted successfully.');
+        return redirect()->route('admin.brands.index')->with('success', "Brand '{$brand->name}' kamiyabi se delete ho gaya.");
     }
 }

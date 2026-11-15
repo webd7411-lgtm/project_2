@@ -13,7 +13,12 @@
 @section('content')
 <div class="container-fluid">
     <div class="card mb-3">
-        <div class="card-header"><h5 class="mb-0">Generate Barcodes</h5></div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Generate Barcodes</h5>
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+            </a>
+        </div>
         <div class="card-body">
             <form method="GET" class="row g-2">
                 <div class="col-md-4">
@@ -46,7 +51,7 @@
                 <div class="barcode-label">
                     <div class="product-name">{{ $product->name }}</div>
                     <div>{!! DNS1D::getBarcodeHTML($product->barcode, 'C128', 2, 50) !!}</div>
-                    <div class="price">${{ number_format($product->selling_price, 2) }}</div>
+                    <div class="price">{{ number_format($product->selling_price, 2) }}</div>
                     <div style="font-size:10px;color:#666;">{{ $product->barcode }}</div>
                 </div>
                 @endfor
@@ -62,7 +67,7 @@
                     <div class="barcode-label">
                         <div class="product-name">{{ $p->name }}</div>
                         <div>{!! DNS1D::getBarcodeHTML($p->barcode, 'C128', 1.5, 35) !!}</div>
-                        <div class="price">${{ number_format($p->selling_price, 2) }}</div>
+                        <div class="price">{{ number_format($p->selling_price, 2) }}</div>
                         <div style="font-size:9px;color:#666;">{{ $p->barcode }}</div>
                     </div>
                 </div>

@@ -7,7 +7,12 @@
     <div class="row">
         <div class="col-md-5">
             <div class="card">
-                <div class="card-header"><h5 class="mb-0">Process Return</h5></div>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Process Return</h5>
+                    <a href="{{ route('admin.purchases.index') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left me-1"></i> Back to Purchases
+                    </a>
+                </div>
                 <div class="card-body">
                     <form action="{{ route('admin.returns.purchases.store') }}" method="POST">
                         @csrf
@@ -16,7 +21,7 @@
                             <select name="purchase_id" class="form-select" required>
                                 <option value="">Select Purchase</option>
                                 @foreach($purchases as $purchase)
-                                <option value="{{ $purchase->id }}">{{ $purchase->purchase_number }} - {{ $purchase->supplier->name ?? 'N/A' }} (${{ number_format($purchase->total_cost, 2) }})</option>
+                                <option value="{{ $purchase->id }}">{{ $purchase->purchase_number }} - {{ $purchase->supplier->name ?? 'N/A' }} ({{ number_format($purchase->total_cost, 2) }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -36,6 +41,15 @@
                         <div class="mb-3">
                             <label class="form-label">Refund Amount</label>
                             <input type="number" step="0.01" name="refund_amount" class="form-control" min="0" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Receiving Account (Khatay)</label>
+                            <select name="account_id" class="form-select">
+                                @foreach($accounts as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->name }} @if($acc->bank_name && $acc->bank_name !== $acc->name)({{ $acc->bank_name }})@endif (Rs. {{ number_format($acc->current_balance, 2) }})</option>
+                                @endforeach
+                            </select>
+                            <small class="text-muted" style="font-size: 11px;">Supplier se wapis mila hua paisa is account me jama hoga</small>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Reason</label>
@@ -58,7 +72,7 @@
                                 <td>{{ $r->return_date }}</td>
                                 <td>{{ $r->product->name ?? 'Deleted' }}</td>
                                 <td>{{ $r->quantity }}</td>
-                                <td>${{ number_format($r->refund_amount, 2) }}</td>
+                                <td>{{ number_format($r->refund_amount, 2) }}</td>
                                 <td>{{ $r->reason ?? '-' }}</td>
                             </tr>
                             @endforeach

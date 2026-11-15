@@ -7,7 +7,12 @@
     <div class="row">
         <div class="col-md-6">
             <div class="card">
-                <div class="card-header"><h5 class="mb-0">Edit Brand</h5></div>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Edit Brand</h5>
+                    <a href="{{ route('admin.brands.index') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left me-1"></i> Back
+                    </a>
+                </div>
                 <div class="card-body">
                     <form action="{{ route('admin.brands.update', $brand) }}" method="POST">
                         @csrf @method('PUT')

@@ -8,6 +8,8 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">{{ $supplier->name }}</h5>
             <div>
+                <a href="{{ route('admin.finance.payment-out.create', ['supplier_id' => $supplier->id]) }}" class="btn btn-danger btn-sm"><i class="bi bi-arrow-up-right-circle me-1"></i> Pay Supplier</a>
+                <a href="{{ route('admin.reports.vendor-ledger', ['supplier_id' => $supplier->id]) }}" class="btn btn-primary btn-sm"><i class="bi bi-journal-text"></i> View Statement</a>
                 <a href="{{ route('admin.suppliers.edit', $supplier) }}" class="btn btn-warning btn-sm"><i class="bi bi-pencil"></i> Edit</a>
                 <a href="{{ route('admin.suppliers.index') }}" class="btn btn-secondary btn-sm">Back</a>
             </div>
@@ -16,7 +18,7 @@
             <table class="table table-sm">
                 <tr><th>Phone</th><td>{{ $supplier->phone ?? '-' }}</td></tr>
                 <tr><th>Address</th><td>{{ $supplier->address ?? '-' }}</td></tr>
-                <tr><th>Balance</th><td>${{ number_format($supplier->balance, 2) }}</td></tr>
+                <tr><th>Balance</th><td>{{ number_format($supplier->balance, 2) }}</td></tr>
                 <tr><th>Registered</th><td>{{ $supplier->created_at->format('d M Y h:i A') }}</td></tr>
             </table>
 
@@ -29,9 +31,9 @@
                     <tr>
                         <td>{{ $purchase->id }}</td>
                         <td>{{ $purchase->created_at->format('d M Y') }}</td>
-                        <td>${{ number_format($purchase->total_amount, 2) }}</td>
-                        <td>${{ number_format($purchase->paid_amount, 2) }}</td>
-                        <td>${{ number_format($purchase->due_amount, 2) }}</td>
+                        <td>{{ number_format($purchase->total_amount, 2) }}</td>
+                        <td>{{ number_format($purchase->paid_amount, 2) }}</td>
+                        <td>{{ number_format($purchase->due_amount, 2) }}</td>
                         <td>
                             @if($purchase->due_amount <= 0)
                                 <span class="badge bg-success">Paid</span>
@@ -55,7 +57,7 @@
                     @foreach($supplier->payments as $payment)
                     <tr>
                         <td>{{ $payment->created_at->format('d M Y h:i A') }}</td>
-                        <td>${{ number_format($payment->amount, 2) }}</td>
+                        <td>{{ number_format($payment->amount, 2) }}</td>
                         <td>{{ $payment->payment_method ?? '-' }}</td>
                         <td>{{ $payment->notes ?? '-' }}</td>
                     </tr>

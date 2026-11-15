@@ -3,9 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
     Scissors, LayoutDashboard, Package, Tag, Layers, Users, Truck,
-    ShoppingCart, Wallet, BarChart2, Settings, LogOut, ChevronLeft,
-    ChevronRight, Sun, Moon, Bell, Store, ClipboardList, Boxes,
-    RotateCcw, Menu, X, UserCog
+    ShoppingCart, Wallet, BarChart2, Settings, LogOut,
+    Sun, Moon, Menu, X, UserCog, Boxes, ClipboardList, RotateCcw
 } from 'lucide-react';
 
 const navItems = [
@@ -26,33 +25,31 @@ const navItems = [
 ];
 
 export default function Sidebar({ activePage, setActivePage }) {
-    const { user, logout, isAdmin } = useAuth();
-    const { dark, toggleTheme }     = useTheme();
-    const [collapsed, setCollapsed] = useState(false);
+    const { user, logout }      = useAuth();
+    const { dark, toggleTheme } = useTheme();
     const [mobileOpen, setMobileOpen] = useState(false);
 
     const filteredNav = navItems.filter(item =>
         item.roles.includes(user?.role)
     );
 
+    // Mobile Sidebar Drawer Content
     const SidebarContent = () => (
-        <div className={`flex flex-col h-full ${collapsed ? 'w-16' : 'w-60'} transition-all duration-300`}>
+        <div className="flex flex-col h-full w-64 transition-all duration-300">
             {/* Logo */}
             <div className="flex items-center gap-3 px-4 py-5 border-b border-slate-700/50">
                 <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-emerald-gradient flex items-center justify-center shadow-md">
                     <Scissors className="w-5 h-5 text-white" />
                 </div>
-                {!collapsed && (
-                    <div className="min-w-0">
-                        <p className="text-sm font-bold text-gold-gradient truncate">Ali Cut Peace</p>
-                        <p className="text-xs text-slate-500 truncate">Shop Manager</p>
-                    </div>
-                )}
+                <div className="min-w-0">
+                    <p className="text-sm font-bold text-gold-gradient truncate">Ali Cut Peace</p>
+                    <p className="text-xs text-slate-500 truncate">Shop Manager</p>
+                </div>
                 <button
-                    onClick={() => setCollapsed(!collapsed)}
-                    className="ml-auto hidden lg:flex text-slate-400 hover:text-slate-200 transition p-1 rounded-lg hover:bg-slate-700/50"
+                    onClick={() => setMobileOpen(false)}
+                    className="ml-auto text-slate-400 hover:text-slate-200 transition p-1 rounded-lg"
                 >
-                    {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                    <X className="w-5 h-5" />
                 </button>
             </div>
 
@@ -67,11 +64,10 @@ export default function Sidebar({ activePage, setActivePage }) {
                                 ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-600/30'
                                 : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
                             }`}
-                        title={collapsed ? label : undefined}
                     >
                         <Icon className={`w-4 h-4 flex-shrink-0 ${activePage === key ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'}`} />
-                        {!collapsed && <span className="truncate">{label}</span>}
-                        {!collapsed && activePage === key && (
+                        <span className="truncate">{label}</span>
+                        {activePage === key && (
                             <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400" />
                         )}
                     </button>
@@ -83,31 +79,27 @@ export default function Sidebar({ activePage, setActivePage }) {
                 <button
                     onClick={toggleTheme}
                     className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-400 hover:bg-slate-700/50 hover:text-slate-200 transition text-sm"
-                    title={collapsed ? (dark ? 'Light Mode' : 'Dark Mode') : undefined}
                 >
                     {dark ? <Sun className="w-4 h-4 flex-shrink-0" /> : <Moon className="w-4 h-4 flex-shrink-0" />}
-                    {!collapsed && <span>{dark ? 'Light Mode' : 'Dark Mode'}</span>}
+                    <span>{dark ? 'Light Mode' : 'Dark Mode'}</span>
                 </button>
 
-                {!collapsed && (
-                    <div className="flex items-center gap-2 px-3 py-2">
-                        <div className="w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                            {user?.name?.[0]?.toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-slate-200 text-xs font-medium truncate">{user?.name}</p>
-                            <p className="text-slate-500 text-xs truncate capitalize">{user?.role}</p>
-                        </div>
+                <div className="flex items-center gap-2 px-3 py-2">
+                    <div className="w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                        {user?.name?.[0]?.toUpperCase()}
                     </div>
-                )}
+                    <div className="min-w-0 flex-1">
+                        <p className="text-slate-200 text-xs font-medium truncate">{user?.name}</p>
+                        <p className="text-slate-500 text-xs truncate capitalize">{user?.role}</p>
+                    </div>
+                </div>
 
                 <button
                     onClick={logout}
                     className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-red-400 hover:bg-red-900/20 hover:text-red-300 transition text-sm"
-                    title={collapsed ? 'Logout' : undefined}
                 >
                     <LogOut className="w-4 h-4 flex-shrink-0" />
-                    {!collapsed && <span>Logout</span>}
+                    <span>Logout</span>
                 </button>
             </div>
         </div>
@@ -115,31 +107,96 @@ export default function Sidebar({ activePage, setActivePage }) {
 
     return (
         <>
-            {/* Mobile hamburger */}
-            <button
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden fixed top-4 left-4 z-50 p-2 rounded-xl glass-effect text-slate-300"
-            >
-                <Menu className="w-5 h-5" />
-            </button>
+            {/* Desktop / Laptop Top Navbar (Visible on lg and above; No sidebar on laptop) */}
+            <header className="hidden lg:flex w-full items-center justify-between px-4 py-2.5 glass-effect border-b border-slate-700/50 sticky top-0 z-30">
+                {/* Brand */}
+                <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-gradient flex items-center justify-center shadow-md">
+                        <Scissors className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                        <p className="text-sm font-bold text-gold-gradient leading-none">Ali Cut Peace</p>
+                        <p className="text-[10px] text-slate-500 leading-tight">Cloth Shop</p>
+                    </div>
+                </div>
 
-            {/* Mobile overlay */}
-            {mobileOpen && (
-                <div className="lg:hidden fixed inset-0 z-40">
-                    <div className="absolute inset-0 bg-slate-950/80" onClick={() => setMobileOpen(false)} />
-                    <div className="absolute left-0 top-0 h-full glass-effect border-r border-slate-700/50 overflow-hidden shadow-2xl">
-                        <button onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-200">
-                            <X className="w-5 h-5" />
+                {/* Navbar Links */}
+                <nav className="flex items-center gap-1 overflow-x-auto mx-4 py-1">
+                    {filteredNav.map(({ key, label, icon: Icon }) => (
+                        <button
+                            key={key}
+                            onClick={() => setActivePage(key)}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap
+                                ${activePage === key
+                                    ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/30 shadow-sm'
+                                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                                }`}
+                        >
+                            <Icon className={`w-3.5 h-3.5 ${activePage === key ? 'text-emerald-400' : 'text-slate-400'}`} />
+                            <span>{label}</span>
                         </button>
+                    ))}
+                </nav>
+
+                {/* Right controls */}
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                        onClick={toggleTheme}
+                        className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+                        title={dark ? 'Light Mode' : 'Dark Mode'}
+                    >
+                        {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                    </button>
+
+                    <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-800/60 border border-slate-700/40">
+                        <div className="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white">
+                            {user?.name?.[0]?.toUpperCase()}
+                        </div>
+                        <span className="text-xs text-slate-200 font-medium max-w-[90px] truncate">{user?.name}</span>
+                        <span className="text-[10px] uppercase font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">{user?.role}</span>
+                    </div>
+
+                    <button
+                        onClick={logout}
+                        className="p-1.5 rounded-lg text-red-400 hover:bg-red-950/40 hover:text-red-300 transition"
+                        title="Logout"
+                    >
+                        <LogOut className="w-4 h-4" />
+                    </button>
+                </div>
+            </header>
+
+            {/* Mobile Header Bar (Visible on < lg screens) */}
+            <div className="lg:hidden flex items-center justify-between px-4 py-3 glass-effect border-b border-slate-700/50 sticky top-0 z-30">
+                <button
+                    onClick={() => setMobileOpen(true)}
+                    className="p-2 rounded-xl text-slate-300 hover:bg-slate-800 transition"
+                    aria-label="Open sidebar"
+                >
+                    <Menu className="w-5 h-5" />
+                </button>
+
+                <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-gradient flex items-center justify-center">
+                        <Scissors className="w-3.5 h-3.5 text-white" />
+                    </div>
+                    <span className="text-sm font-bold text-gold-gradient">Ali Cut Peace</span>
+                </div>
+
+                <div className="w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white">
+                    {user?.name?.[0]?.toUpperCase()}
+                </div>
+            </div>
+
+            {/* Mobile Sidebar Overlay & Drawer */}
+            {mobileOpen && (
+                <div className="lg:hidden fixed inset-0 z-50">
+                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity" onClick={() => setMobileOpen(false)} />
+                    <div className="absolute left-0 top-0 h-full bg-slate-900 border-r border-slate-700/50 overflow-hidden shadow-2xl animate-in slide-in-from-left duration-200">
                         <SidebarContent />
                     </div>
                 </div>
             )}
-
-            {/* Desktop sidebar */}
-            <div className="hidden lg:flex flex-col h-screen glass-effect border-r border-slate-700/50 flex-shrink-0 overflow-hidden">
-                <SidebarContent />
-            </div>
         </>
     );
 }

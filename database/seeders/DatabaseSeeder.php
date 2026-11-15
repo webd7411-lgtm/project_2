@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Warehouse;
 use App\Models\Category;
 use App\Models\Brand;
 use App\Models\Setting;
@@ -58,5 +59,15 @@ class DatabaseSeeder extends Seeder
         foreach ($defaults as $key => $value) {
             Setting::firstOrCreate(['key' => $key], ['value' => $value]);
         }
+
+        // --- Default Warehouse ---
+        Warehouse::firstOrCreate(
+            ['name' => 'Main Warehouse'],
+            [
+                'address' => 'Main Bazar, Lahore',
+                'phone'   => '+92-XXX-XXXXXXX',
+                'status'  => 'active',
+            ]
+        );
     }
 }

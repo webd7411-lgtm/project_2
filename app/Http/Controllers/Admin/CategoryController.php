@@ -7,6 +7,13 @@ use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:categories.view')->only(['index', 'show']);
+        $this->middleware('permission:categories.create')->only(['create', 'store']);
+        $this->middleware('permission:categories.edit')->only(['edit', 'update']);
+        $this->middleware('permission:categories.delete')->only(['destroy']);
+    }
     public function index()
     {
         $categories = Category::withCount('products')->latest()->get();
@@ -45,10 +52,12 @@ class CategoryController extends Controller
 
     public function destroy(Category $category)
     {
-        if ($category->products()->count() > 0) {
-            return back()->with('error', 'Cannot delete category with associated products.');
+        $productsCount = $category->products()->count();
+        if ($productsCount > 0) {
+            return redirect()->route('admin.categories.index')
+                ->with('error', "Category '{$category->name}' delete nahi ho sakti kyunke is se {$productsCount} products connect hain.");
         }
         $category->delete();
-        return redirect()->route('admin.categories.index')->with('success', 'Category deleted successfully.');
+        return redirect()->route('admin.categories.index')->with('success', "Category '{$category->name}' kamiyabi se delete ho gayi.");
     }
 }

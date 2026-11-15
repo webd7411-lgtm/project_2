@@ -7,6 +7,11 @@ use Illuminate\Http\Request;
 
 class BarcodeController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:barcode.generate')->only(['generate']);
+        $this->middleware('permission:barcode.search')->only(['search', 'searchProduct']);
+    }
     public function generate()
     {
         $products = Product::all();

@@ -5,41 +5,67 @@ use App\Http\Controllers\Controller;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Product;
+use App\Models\Category;
 use App\Models\Customer;
+use App\Models\Warehouse;
+use App\Models\WarehouseStock;
 use App\Models\StockAdjustment;
+use App\Models\Account;
+use App\Models\FinanceTransaction;
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class SaleController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:sales.view')->only(['index', 'show', 'invoice']);
+        $this->middleware('permission:sales.create')->only(['pos', 'store']);
+        $this->middleware('permission:sales.edit')->only(['edit', 'update']);
+        $this->middleware('permission:sales.delete')->only(['destroy']);
+    }
     public function index()
     {
-        $sales = Sale::with(['customer', 'items.product'])->latest()->get();
+        $sales = Sale::with(['customer', 'warehouse', 'items.product'])->latest()->get();
         return view('sales.index', compact('sales'));
     }
 
     public function pos()
     {
-        $products = Product::where('quantity', '>', 0)->get();
+        $products = Product::where('quantity', '>', 0)->with(['category', 'brand', 'warehouseStock'])->get();
         $customers = Customer::all();
-        return view('sales.pos', compact('products', 'customers'));
+        $warehouses = Warehouse::where('status', true)->get();
+        $categories = Category::withCount('products')->get();
+        $accounts = Account::where('is_active', true)->get();
+        if ($accounts->isEmpty()) {
+            $accounts = Account::all();
+        }
+        $defaultWarehouse = Warehouse::getShopWarehouse();
+        return view('sales.pos', compact('products', 'customers', 'warehouses', 'categories', 'accounts', 'defaultWarehouse'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
             'sale_date' => 'required|date',
             'subtotal' => 'required|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'tax' => 'nullable|numeric|min:0',
             'total' => 'required|numeric|min:0',
             'paid_amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|string|in:Cash,Card,Bank,Mixed',
-            'payment_status' => 'required|string|in:Paid,Partial,Due',
+            'payment_method' => 'required|string|max:100',
+            'payment_status' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit' => 'nullable|string',
             'items.*.price' => 'required|numeric|min:0',
             'items.*.total' => 'required|numeric|min:0',
         ]);
@@ -47,42 +73,112 @@ class SaleController extends Controller
         $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5));
         $saleId = null;
 
-        DB::transaction(function () use ($request, $invoiceNumber, &$saleId) {
+        $shopWarehouse = Warehouse::getShopWarehouse();
+        $warehouseId = $request->warehouse_id ?: ($shopWarehouse ? $shopWarehouse->id : Warehouse::value('id'));
+
+        // Auto-determine payment status
+        $paid = (float)$request->paid_amount;
+        $total = (float)$request->total;
+        $paymentStatus = $request->payment_status;
+        if (empty($paymentStatus)) {
+            if ($paid >= $total && $total > 0) {
+                $paymentStatus = 'Paid';
+            } elseif ($paid > 0) {
+                $paymentStatus = 'Partial';
+            } else {
+                $paymentStatus = 'Due';
+            }
+        }
+
+        DB::transaction(function () use ($request, $invoiceNumber, &$saleId, $warehouseId, $paymentStatus) {
+            // Find software payment account
+            $account = null;
+            if ($request->account_id) {
+                $account = Account::find($request->account_id);
+            }
+            if (!$account && $request->payment_method) {
+                $account = Account::where('name', $request->payment_method)->first();
+            }
+            if (!$account) {
+                $account = Account::where('is_active', true)->first() ?? Account::first();
+            }
+
             $sale = Sale::create([
                 'invoice_number' => $invoiceNumber,
                 'customer_id' => $request->customer_id,
+                'warehouse_id' => $warehouseId,
                 'sale_date' => $request->sale_date,
                 'subtotal' => $request->subtotal,
                 'discount' => $request->discount ?? 0,
                 'tax' => $request->tax ?? 0,
                 'total' => $request->total,
                 'paid_amount' => $request->paid_amount,
-                'payment_method' => $request->payment_method,
-                'payment_status' => $request->payment_status,
+                'account_id' => $account ? $account->id : null,
+                'payment_method' => $account ? $account->name : ($request->payment_method ?: 'Cash'),
+                'payment_status' => $paymentStatus,
                 'is_held' => false,
             ]);
 
+            // Credit account and record finance transaction if payment received
+            if ($account && (float)$request->paid_amount > 0) {
+                $account->credit((float)$request->paid_amount);
+
+                FinanceTransaction::create([
+                    'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_in'),
+                    'type'             => 'payment_in',
+                    'category'         => 'pos_sale',
+                    'account_id'       => $account->id,
+                    'customer_id'      => $request->customer_id ?: null,
+                    'amount'           => (float)$request->paid_amount,
+                    'payment_method'   => $account->name,
+                    'payment_date'     => $request->sale_date,
+                    'reference_number' => $invoiceNumber,
+                    'notes'            => 'POS Sale Payment received against Invoice #' . $invoiceNumber,
+                    'user_id'          => Auth::id(),
+                ]);
+            }
+
             foreach ($request->items as $item) {
+                $product = Product::findOrFail($item['product_id']);
+                $unit = $item['unit'] ?? ($product->unit ?: 'pc');
+                $unitQty = (float) $item['quantity'];
+
+                // Check if sold as sub-unit (e.g. Set, Carton)
+                $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
+                $baseQtyDeducted = $isSubUnit ? ($unitQty * (float)$product->conversion_factor) : $unitQty;
+
+                if ($product->quantity < $baseQtyDeducted) {
+                    throw new \Exception("Insufficient stock for product: {$product->name}. Required: {$baseQtyDeducted} {$product->unit}, Available: {$product->quantity} {$product->unit}");
+                }
+
                 SaleItem::create([
                     'sale_id' => $sale->id,
                     'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
+                    'quantity' => $baseQtyDeducted,
+                    'unit' => $unit,
+                    'unit_quantity' => $unitQty,
+                    'base_quantity' => $baseQtyDeducted,
                     'price' => $item['price'],
                     'discount' => $item['discount'] ?? 0,
                     'total' => $item['total'],
                 ]);
 
-                $product = Product::findOrFail($item['product_id']);
-                if ($product->quantity < $item['quantity']) {
-                    throw new \Exception("Insufficient stock for product: {$product->name}");
+                $product->decrement('quantity', $baseQtyDeducted);
+
+                if ($warehouseId) {
+                    $ws = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $warehouseId, 'product_id' => $item['product_id']],
+                        ['quantity' => 0]
+                    );
+                    $ws->decrement('quantity', $baseQtyDeducted);
                 }
-                $product->decrement('quantity', $item['quantity']);
 
                 StockAdjustment::create([
                     'product_id' => $item['product_id'],
+                    'warehouse_id' => $warehouseId,
                     'type' => 'Sale',
-                    'quantity_change' => -$item['quantity'],
-                    'reason' => 'Sale #' . $invoiceNumber,
+                    'quantity_change' => -$baseQtyDeducted,
+                    'reason' => 'Sale #' . $invoiceNumber . ($isSubUnit ? " ({$unitQty} {$unit} = {$baseQtyDeducted} {$product->unit})" : ''),
                 ]);
             }
 
@@ -104,29 +200,310 @@ class SaleController extends Controller
 
     public function show(Sale $sale)
     {
-        $sale->load(['customer', 'items.product']);
+        $sale->load(['customer', 'warehouse', 'items.product']);
         return view('sales.show', compact('sale'));
     }
 
     public function invoice(Sale $sale)
     {
-        $sale->load(['customer', 'items.product']);
+        $sale->load(['customer', 'warehouse', 'items.product']);
         return view('sales.invoice', compact('sale'));
     }
 
-    public function destroy(Sale $sale)
+    public function edit(Sale $sale)
     {
-        DB::transaction(function () use ($sale) {
+        $sale->load(['customer', 'warehouse', 'account', 'items.product']);
+        $customers = Customer::orderBy('name')->get();
+        $warehouses = Warehouse::where('status', true)->orderBy('name')->get();
+        $accounts = Account::where('is_active', true)->orderBy('name')->get();
+        $products = Product::with(['category', 'brand'])->orderBy('name')->get();
+
+        return view('sales.edit', compact('sale', 'customers', 'warehouses', 'accounts', 'products'));
+    }
+
+    public function update(Request $request, Sale $sale)
+    {
+        $request->validate([
+            'customer_id' => 'nullable|exists:customers,id',
+            'sale_date' => 'required|date',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'account_id' => 'nullable|exists:accounts,id',
+            'subtotal' => 'required|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'tax' => 'nullable|numeric|min:0',
+            'total' => 'required|numeric|min:0',
+            'paid_amount' => 'required|numeric|min:0',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit' => 'nullable|string',
+            'items.*.price' => 'required|numeric|min:0',
+            'items.*.total' => 'required|numeric|min:0',
+        ]);
+
+        DB::transaction(function () use ($request, $sale) {
+            // 1. REVERT PREVIOUS EFFECTS:
+            // a) Return previous stock
+            foreach ($sale->items as $oldItem) {
+                $oldProduct = Product::find($oldItem->product_id);
+                if ($oldProduct) {
+                    $oldProduct->increment('quantity', $oldItem->quantity);
+                }
+                if ($sale->warehouse_id) {
+                    WarehouseStock::updateOrCreate(
+                        ['warehouse_id' => $sale->warehouse_id, 'product_id' => $oldItem->product_id],
+                        ['quantity' => DB::raw('quantity + ' . $oldItem->quantity)]
+                    );
+                }
+            }
+            StockAdjustment::where('reason', 'like', 'Sale #' . $sale->invoice_number . '%')->delete();
+
+            // b) Revert customer due balance
+            $oldDue = (float)$sale->total - (float)$sale->paid_amount;
+            if ($sale->customer_id && $oldDue > 0) {
+                $oldCust = Customer::find($sale->customer_id);
+                if ($oldCust) {
+                    $oldCust->decrement('balance', $oldDue);
+                }
+            }
+
+            // c) Revert payment from account & finance transaction
+            if ($sale->account_id && (float)$sale->paid_amount > 0) {
+                $oldAcc = Account::find($sale->account_id);
+                if ($oldAcc) {
+                    $oldAcc->debit((float)$sale->paid_amount);
+                }
+                FinanceTransaction::where('reference_number', $sale->invoice_number)->delete();
+            }
+
+            $sale->items()->delete();
+
+            // 2. APPLY NEW VALUES:
+            $defaultWarehouseId = Warehouse::where('status', true)->where('name', 'like', '%warehouse%')->value('id') 
+                ?? Warehouse::where('status', true)->value('id');
+            $warehouseId = $request->warehouse_id ?: ($sale->warehouse_id ?: $defaultWarehouseId);
+
+            $paid = (float)$request->paid_amount;
+            $total = (float)$request->total;
+            $paymentStatus = $request->payment_status;
+            if (empty($paymentStatus)) {
+                if ($paid >= $total && $total > 0) {
+                    $paymentStatus = 'Paid';
+                } elseif ($paid > 0) {
+                    $paymentStatus = 'Partial';
+                } else {
+                    $paymentStatus = 'Due';
+                }
+            }
+
+            $account = null;
+            if ($request->account_id) {
+                $account = Account::find($request->account_id);
+            }
+            if (!$account && $request->payment_method) {
+                $account = Account::where('name', $request->payment_method)->first();
+            }
+            if (!$account) {
+                $account = Account::where('is_active', true)->first();
+            }
+
+            $sale->update([
+                'customer_id' => $request->customer_id,
+                'warehouse_id' => $warehouseId,
+                'sale_date' => $request->sale_date,
+                'subtotal' => $request->subtotal,
+                'discount' => $request->discount ?? 0,
+                'tax' => $request->tax ?? 0,
+                'total' => $request->total,
+                'paid_amount' => $request->paid_amount,
+                'account_id' => $account ? $account->id : null,
+                'payment_method' => $account ? $account->name : ($request->payment_method ?: 'Cash'),
+                'payment_status' => $paymentStatus,
+            ]);
+
+            // Credit account and create Finance Transaction if payment made
+            if ($account && $paid > 0) {
+                $account->credit($paid);
+
+                FinanceTransaction::create([
+                    'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_in'),
+                    'type'             => 'payment_in',
+                    'category'         => 'pos_sale',
+                    'account_id'       => $account->id,
+                    'customer_id'      => $request->customer_id ?: null,
+                    'amount'           => $paid,
+                    'payment_method'   => $account->name,
+                    'payment_date'     => $request->sale_date,
+                    'reference_number' => $sale->invoice_number,
+                    'notes'            => 'Sale Payment (Updated) against Invoice #' . $sale->invoice_number,
+                    'user_id'          => Auth::id(),
+                ]);
+            }
+
+            // Deduct new items from stock
+            foreach ($request->items as $item) {
+                $product = Product::findOrFail($item['product_id']);
+                $unit = $item['unit'] ?? ($product->unit ?: 'pc');
+                $unitQty = (float) $item['quantity'];
+
+                $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
+                $baseQtyDeducted = $isSubUnit ? ($unitQty * (float)$product->conversion_factor) : $unitQty;
+
+                if ($product->quantity < $baseQtyDeducted) {
+                    throw new \Exception("Insufficient stock for product: {$product->name}. Required: {$baseQtyDeducted} {$product->unit}, Available: {$product->quantity} {$product->unit}");
+                }
+
+                SaleItem::create([
+                    'sale_id' => $sale->id,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $baseQtyDeducted,
+                    'unit' => $unit,
+                    'unit_quantity' => $unitQty,
+                    'base_quantity' => $baseQtyDeducted,
+                    'price' => $item['price'],
+                    'discount' => $item['discount'] ?? 0,
+                    'total' => $item['total'],
+                ]);
+
+                $product->decrement('quantity', $baseQtyDeducted);
+
+                if ($warehouseId) {
+                    $ws = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $warehouseId, 'product_id' => $item['product_id']],
+                        ['quantity' => 0]
+                    );
+                    $ws->decrement('quantity', $baseQtyDeducted);
+                }
+
+                StockAdjustment::create([
+                    'product_id' => $item['product_id'],
+                    'warehouse_id' => $warehouseId,
+                    'type' => 'Sale',
+                    'quantity_change' => -$baseQtyDeducted,
+                    'reason' => 'Sale #' . $sale->invoice_number . ' (Updated)',
+                ]);
+            }
+
+            // Customer Due increment
+            $newDue = $total - $paid;
+            if ($request->customer_id && $newDue > 0) {
+                $customer = Customer::find($request->customer_id);
+                if ($customer) {
+                    $customer->increment('balance', $newDue);
+                }
+            }
+        });
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Sale updated successfully.',
+                'sale_id' => $sale->id,
+                'invoice_url' => route('admin.sales.invoice', $sale->id)
+            ]);
+        }
+
+        return redirect()->route('admin.sales.show', $sale->id)->with('success', 'Sale updated successfully.');
+    }
+
+    public function destroy(Request $request, Sale $sale)
+    {
+        if ($sale->is_cancelled) {
+            return back()->with('error', 'Yeh sale pehle se hi Cancelled / Voided hai.');
+        }
+
+        $request->validate([
+            'admin_password'      => 'required|string',
+            'cancellation_reason' => 'required|string|min:4|max:500',
+        ]);
+
+        if (!$this->verifyAdminSecurity($request)) {
+            return back()->with('error', 'Security Check Failed: Ghalat Admin Password ya Security PIN! Sale delete / cancel nahi ho sakti.');
+        }
+
+        DB::transaction(function () use ($sale, $request) {
+            // 1. Revert payment from account if paid
+            if ($sale->account_id && (float)$sale->paid_amount > 0) {
+                $account = Account::find($sale->account_id);
+                if ($account) {
+                    $account->debit((float)$sale->paid_amount);
+                }
+                FinanceTransaction::where('reference_number', $sale->invoice_number)->delete();
+            }
+
+            // 2. Revert customer due balance if any
+            $due = (float)$sale->total - (float)$sale->paid_amount;
+            if ($sale->customer_id && $due > 0) {
+                $customer = Customer::find($sale->customer_id);
+                if ($customer) {
+                    $customer->decrement('balance', $due);
+                }
+            }
+
+            // 3. Restore stock and record stock adjustment
             foreach ($sale->items as $item) {
                 $product = Product::find($item->product_id);
                 if ($product) {
                     $product->increment('quantity', $item->quantity);
                 }
+                if ($sale->warehouse_id) {
+                    WarehouseStock::updateOrCreate(
+                        ['warehouse_id' => $sale->warehouse_id, 'product_id' => $item->product_id],
+                        ['quantity' => DB::raw('quantity + ' . $item->quantity)]
+                    );
+                }
+                StockAdjustment::create([
+                    'product_id' => $item->product_id,
+                    'warehouse_id' => $sale->warehouse_id,
+                    'type' => 'Stock In',
+                    'quantity_change' => $item->quantity,
+                    'reason' => 'Sale #' . $sale->invoice_number . ' Cancelled: ' . $request->cancellation_reason,
+                ]);
             }
-            $sale->items()->delete();
-            $sale->delete();
+
+            // 4. Mark Sale as CANCELLED (Preserve record for audit trail - Plan 3)
+            $sale->update([
+                'is_cancelled'        => true,
+                'payment_status'      => 'Cancelled',
+                'cancelled_at'        => now(),
+                'cancelled_by'        => Auth::id(),
+                'cancellation_reason' => $request->cancellation_reason,
+            ]);
+
+            // 5. Plan 2: Record in Audit Log
+            AuditLog::record(
+                'Sale Cancelled',
+                "Invoice #{$sale->invoice_number} (Total Rs. " . number_format($sale->total, 2) . ") was VOIDED/CANCELLED by " . Auth::user()->name . ". Reason: {$request->cancellation_reason}"
+            );
         });
-        return redirect()->route('admin.sales.index')->with('success', 'Sale deleted and stock restored.');
+
+        return redirect()->route('admin.sales.index')->with('success', "Sale #{$sale->invoice_number} kamyabi se Cancel / Void kar di gayi hai. Stock aur accounts revert ho gaye hain.");
+    }
+
+    protected function verifyAdminSecurity(Request $request): bool
+    {
+        $password = $request->input('admin_password');
+        if (empty($password)) {
+            return false;
+        }
+
+        if (Hash::check($password, Auth::user()->password)) {
+            return true;
+        }
+
+        $adminUsers = User::where('role', 'admin')->get();
+        foreach ($adminUsers as $admin) {
+            if (Hash::check($password, $admin->password)) {
+                return true;
+            }
+        }
+
+        $pin = Setting::getValue('master_security_pin');
+        if ($pin && (string)$pin === (string)$password) {
+            return true;
+        }
+
+        return false;
     }
 
     public function heldSales()

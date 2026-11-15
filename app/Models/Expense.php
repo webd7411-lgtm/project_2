@@ -9,5 +9,10 @@ class Expense extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['category', 'amount', 'description', 'expense_date'];
+    protected $fillable = ['category', 'account_id', 'amount', 'description', 'expense_date'];
+
+    public function account()
+    {
+        return $this->belongsTo(Account::class);
+    }
 }

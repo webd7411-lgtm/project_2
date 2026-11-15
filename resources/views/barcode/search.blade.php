@@ -5,7 +5,12 @@
 @section('content')
 <div class="container-fluid">
     <div class="card">
-        <div class="card-header"><h5 class="mb-0">Search Product by Barcode</h5></div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Search Product by Barcode</h5>
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+            </a>
+        </div>
         <div class="card-body">
             <div class="row justify-content-center">
                 <div class="col-md-6">
@@ -29,7 +34,7 @@
                     <tr>
                         <td><code>{{ $p->barcode }}</code></td>
                         <td>{{ $p->name }}</td>
-                        <td>${{ number_format($p->selling_price, 2) }}</td>
+                        <td>{{ number_format($p->selling_price, 2) }}</td>
                         <td>{{ $p->quantity }}</td>
                     </tr>
                     @endforeach
@@ -73,7 +78,7 @@
                     '<tr><th>Barcode:</th><td><code>' + p.barcode + '</code></td></tr>' +
                     '<tr><th>Category:</th><td>' + cat + '</td></tr>' +
                     '<tr><th>Brand:</th><td>' + brand + '</td></tr>' +
-                    '<tr><th>Selling Price:</th><td><strong>$' + parseFloat(p.selling_price).toFixed(2) + '</strong></td></tr>' +
+                    '<tr><th>Selling Price:</th><td><strong>' + parseFloat(p.selling_price).toFixed(2) + '</strong></td></tr>' +
                     '<tr><th>Stock:</th><td>' + p.quantity + '</td></tr>' +
                     '</table></div>';
             } else {

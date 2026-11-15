@@ -13,10 +13,16 @@ class Payment extends Model
         'paymentable_type',
         'paymentable_id',
         'amount',
+        'account_id',
         'payment_method',
         'payment_date',
         'notes',
     ];
+
+    public function account()
+    {
+        return $this->belongsTo(Account::class);
+    }
 
     public function paymentable()
     {

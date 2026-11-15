@@ -23,7 +23,7 @@
                     @forelse($brand->products as $product)
                     <tr>
                         <td>{{ $product->name }}</td>
-                        <td>${{ number_format($product->selling_price, 2) }}</td>
+                        <td>{{ number_format($product->selling_price, 2) }}</td>
                         <td>{{ $product->quantity }}</td>
                         <td><a href="{{ route('admin.products.show', $product) }}" class="btn btn-sm btn-info">View</a></td>
                     </tr>

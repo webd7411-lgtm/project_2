@@ -17,9 +17,15 @@ class ProductReturn extends Model
         'product_id',
         'quantity',
         'refund_amount',
+        'account_id',
         'return_date',
         'reason',
     ];
+
+    public function account()
+    {
+        return $this->belongsTo(Account::class);
+    }
 
     public function product()
     {

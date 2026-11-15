@@ -7,92 +7,166 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Purchase;
 use App\Models\StockAdjustment;
+use App\Models\Account;
+use App\Models\FinanceTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class ReturnController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:returns.sales_view')->only(['salesReturn']);
+        $this->middleware('permission:returns.sales_create')->only(['storeSalesReturn']);
+        $this->middleware('permission:returns.purchases_view')->only(['purchaseReturn']);
+        $this->middleware('permission:returns.purchases_create')->only(['storePurchaseReturn']);
+    }
     public function salesReturn()
     {
         $sales = Sale::with(['customer', 'items.product'])->latest()->get();
-        $returns = ProductReturn::where('type', 'Sale')->with('product')->latest()->get();
-        return view('returns.sales', compact('sales', 'returns'));
+        $returns = ProductReturn::where('type', 'Sale')->with(['product', 'account'])->latest()->get();
+        $accounts = Account::where('is_active', true)->get();
+        if ($accounts->isEmpty()) {
+            $accounts = Account::all();
+        }
+        return view('returns.sales', compact('sales', 'returns', 'accounts'));
     }
 
     public function purchaseReturn()
     {
         $purchases = Purchase::with(['supplier', 'items.product'])->latest()->get();
-        $returns = ProductReturn::where('type', 'Purchase')->with('product')->latest()->get();
-        return view('returns.purchases', compact('purchases', 'returns'));
+        $returns = ProductReturn::where('type', 'Purchase')->with(['product', 'account'])->latest()->get();
+        $accounts = Account::where('is_active', true)->get();
+        if ($accounts->isEmpty()) {
+            $accounts = Account::all();
+        }
+        return view('returns.purchases', compact('purchases', 'returns', 'accounts'));
     }
 
     public function storeSalesReturn(Request $request)
     {
         $request->validate([
-            'sale_id' => 'required|exists:sales,id',
-            'product_id' => 'required|exists:products,id',
-            'quantity' => 'required|integer|min:1',
+            'sale_id'       => 'required|exists:sales,id',
+            'product_id'    => 'required|exists:products,id',
+            'account_id'    => 'nullable|exists:accounts,id',
+            'quantity'      => 'required|numeric|min:0.01',
             'refund_amount' => 'required|numeric|min:0',
-            'reason' => 'nullable|string',
+            'reason'        => 'nullable|string',
         ]);
 
         DB::transaction(function () use ($request) {
+            $refund = (float)$request->refund_amount;
+            $account = null;
+            if ($refund > 0) {
+                $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
+            }
+
             ProductReturn::create([
-                'type' => 'Sale',
-                'reference_id' => $request->sale_id,
-                'product_id' => $request->product_id,
-                'quantity' => $request->quantity,
-                'refund_amount' => $request->refund_amount,
-                'return_date' => now()->toDateString(),
-                'reason' => $request->reason,
+                'type'          => 'Sale',
+                'reference_id'  => $request->sale_id,
+                'product_id'    => $request->product_id,
+                'account_id'    => $account ? $account->id : null,
+                'quantity'      => $request->quantity,
+                'refund_amount' => $refund,
+                'return_date'   => now()->toDateString(),
+                'reason'        => $request->reason,
             ]);
 
             $product = Product::findOrFail($request->product_id);
             $product->increment('quantity', $request->quantity);
 
             StockAdjustment::create([
-                'product_id' => $request->product_id,
-                'type' => 'Return',
+                'product_id'      => $request->product_id,
+                'type'            => 'Return',
                 'quantity_change' => $request->quantity,
-                'reason' => 'Sales Return - ' . ($request->reason ?? ''),
+                'reason'          => 'Sales Return - ' . ($request->reason ?? ''),
             ]);
+
+            // Deduct refund money from account & record in finance
+            if ($refund > 0 && $account) {
+                $account->debit($refund);
+
+                $sale = Sale::find($request->sale_id);
+                FinanceTransaction::create([
+                    'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_out'),
+                    'type'             => 'payment_out',
+                    'category'         => 'customer_payment',
+                    'account_id'       => $account->id,
+                    'customer_id'      => $sale ? $sale->customer_id : null,
+                    'amount'           => $refund,
+                    'payment_method'   => $account->name,
+                    'payment_date'     => now()->toDateString(),
+                    'reference_number' => 'RET-SALE-' . $request->sale_id,
+                    'notes'            => 'Sales Return Refund for Invoice #' . ($sale ? $sale->invoice_number : $request->sale_id),
+                    'user_id'          => Auth::id(),
+                ]);
+            }
         });
 
-        return redirect()->route('admin.returns.sales')->with('success', 'Sales return processed successfully.');
+        return redirect()->route('admin.returns.sales')->with('success', 'Sales return processed and refund recorded successfully.');
     }
 
     public function storePurchaseReturn(Request $request)
     {
         $request->validate([
-            'purchase_id' => 'required|exists:purchases,id',
-            'product_id' => 'required|exists:products,id',
-            'quantity' => 'required|integer|min:1',
+            'purchase_id'   => 'required|exists:purchases,id',
+            'product_id'    => 'required|exists:products,id',
+            'account_id'    => 'nullable|exists:accounts,id',
+            'quantity'      => 'required|numeric|min:0.01',
             'refund_amount' => 'required|numeric|min:0',
-            'reason' => 'nullable|string',
+            'reason'        => 'nullable|string',
         ]);
 
         DB::transaction(function () use ($request) {
+            $refund = (float)$request->refund_amount;
+            $account = null;
+            if ($refund > 0) {
+                $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
+            }
+
             ProductReturn::create([
-                'type' => 'Purchase',
-                'reference_id' => $request->purchase_id,
-                'product_id' => $request->product_id,
-                'quantity' => $request->quantity,
-                'refund_amount' => $request->refund_amount,
-                'return_date' => now()->toDateString(),
-                'reason' => $request->reason,
+                'type'          => 'Purchase',
+                'reference_id'  => $request->purchase_id,
+                'product_id'    => $request->product_id,
+                'account_id'    => $account ? $account->id : null,
+                'quantity'      => $request->quantity,
+                'refund_amount' => $refund,
+                'return_date'   => now()->toDateString(),
+                'reason'        => $request->reason,
             ]);
 
             $product = Product::findOrFail($request->product_id);
             $product->decrement('quantity', $request->quantity);
 
             StockAdjustment::create([
-                'product_id' => $request->product_id,
-                'type' => 'Return',
+                'product_id'      => $request->product_id,
+                'type'            => 'Return',
                 'quantity_change' => -$request->quantity,
-                'reason' => 'Purchase Return - ' . ($request->reason ?? ''),
+                'reason'          => 'Purchase Return - ' . ($request->reason ?? ''),
             ]);
+
+            // Add received refund money to account & record in finance
+            if ($refund > 0 && $account) {
+                $account->credit($refund);
+
+                $purchase = Purchase::find($request->purchase_id);
+                FinanceTransaction::create([
+                    'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_in'),
+                    'type'             => 'payment_in',
+                    'category'         => 'supplier_payment',
+                    'account_id'       => $account->id,
+                    'supplier_id'      => $purchase ? $purchase->supplier_id : null,
+                    'amount'           => $refund,
+                    'payment_method'   => $account->name,
+                    'payment_date'     => now()->toDateString(),
+                    'reference_number' => 'RET-PUR-' . $request->purchase_id,
+                    'notes'            => 'Purchase Return Refund for Bill #' . ($purchase ? $purchase->purchase_number : $request->purchase_id),
+                    'user_id'          => Auth::id(),
+                ]);
+            }
         });
 
-        return redirect()->route('admin.returns.purchases')->with('success', 'Purchase return processed successfully.');
+        return redirect()->route('admin.returns.purchases')->with('success', 'Purchase return processed and refund received successfully.');
     }
 }

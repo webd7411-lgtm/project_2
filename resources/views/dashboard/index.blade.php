@@ -1,129 +1,885 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Dashboard')
+@section('title', 'Executive Dashboard')
+
+@push('styles')
+<style>
+    .dash-hero {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        color: #fff;
+        border-radius: 1rem;
+        padding: 1.5rem 2rem;
+        margin-bottom: 1.75rem;
+        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.3);
+    }
+    .stat-card-v2 {
+        border-radius: 0.85rem;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border: none;
+        overflow: hidden;
+    }
+    .stat-card-v2:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.1) !important;
+    }
+    .card-icon-bubble {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.35rem;
+        flex-shrink: 0;
+    }
+    .stat-card-title {
+        font-size: 0.75rem;
+        letter-spacing: 0.03em;
+        line-height: 1.25;
+    }
+    .stat-card-amount {
+        font-size: 1.45rem;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        margin-bottom: 0.35rem;
+    }
+    .stat-card-footer-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.8rem;
+        color: #64748b;
+        margin-top: 0.45rem;
+        padding-top: 0.45rem;
+        border-top: 1px solid #f1f5f9;
+        width: 100%;
+    }
+    .stat-card-footer-meta .meta-item {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+    .stat-card-footer-meta .badge {
+        font-size: 0.72rem;
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .bg-gradient-due {
+        background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+        color: #fff;
+    }
+    .bg-gradient-recovery {
+        background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+        color: #fff;
+    }
+    .bg-gradient-payable {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: #fff;
+    }
+    .bg-gradient-cashflow {
+        background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+        color: #fff;
+    }
+    .quick-action-btn {
+        border-radius: 0.65rem;
+        padding: 0.55rem 1rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: all 0.2s;
+    }
+    .quick-action-btn:hover {
+        transform: translateY(-2px);
+    }
+    .table-custom th {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        font-weight: 700;
+        border-bottom: 2px solid #e2e8f0;
+        padding: 0.75rem 1rem;
+    }
+    .table-custom td {
+        padding: 0.75rem 1rem;
+        vertical-align: middle;
+        font-size: 0.875rem;
+    }
+    .badge-soft-danger { background-color: #fee2e2; color: #dc2626; }
+    .badge-soft-success { background-color: #d1fae5; color: #059669; }
+    .badge-soft-warning { background-color: #fef3c7; color: #d97706; }
+    .badge-soft-primary { background-color: #e0e7ff; color: #4f46e5; }
+    .badge-soft-info { background-color: #e0f2fe; color: #0284c7; }
+
+    /* Native App Mobile Optimization (< 768px & < 576px) */
+    @media (max-width: 767.98px) {
+        .dash-hero {
+            padding: 1rem 1.15rem;
+            border-radius: 0.85rem;
+            margin-bottom: 1.25rem;
+        }
+        .dash-hero h3 {
+            font-size: 1.2rem !important;
+        }
+        .quick-action-btn {
+            padding: 0.4rem 0.75rem;
+            font-size: 0.8rem;
+            border-radius: 0.5rem;
+        }
+        .card-icon-bubble {
+            width: 34px !important;
+            height: 34px !important;
+            border-radius: 8px !important;
+            font-size: 1rem !important;
+        }
+        .stat-card-title {
+            font-size: 0.67rem !important;
+            letter-spacing: 0.01em !important;
+        }
+        .stat-card-amount {
+            font-size: clamp(1rem, 3.8vw, 1.25rem) !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            margin-bottom: 0.2rem !important;
+        }
+        .stat-card-footer-meta {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 3px !important;
+            padding-top: 0.35rem !important;
+            margin-top: 0.35rem !important;
+            font-size: 0.7rem !important;
+        }
+        .stat-card-footer-meta .meta-item {
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            max-width: 100% !important;
+            display: block !important;
+            line-height: 1.2 !important;
+        }
+        .stat-card-footer-meta .badge {
+            font-size: 0.65rem !important;
+            padding: 2px 5px !important;
+            white-space: nowrap !important;
+        }
+        .mini-stat-card {
+            padding: 0.5rem 0.65rem !important;
+        }
+        .mini-stat-card small {
+            font-size: 0.68rem !important;
+        }
+        .mini-stat-card .fs-6 {
+            font-size: 0.95rem !important;
+        }
+        .mini-stat-card .badge {
+            font-size: 0.65rem !important;
+            padding: 2px 5px !important;
+        }
+    }
+</style>
+@endpush
 
 @section('content')
-<div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <h4 class="fw-bold">Dashboard</h4>
-            <p class="text-muted">Welcome back, {{ Auth::user()->name }}!</p>
+<div class="container-fluid px-3 px-md-4">
+
+    <!-- Top Banner & Quick Shortcuts -->
+    <div class="dash-hero">
+        <div class="row align-items-center g-3">
+            <div class="col-lg-7">
+                <span class="badge bg-primary bg-opacity-25 text-white mb-2 px-3 py-1 border border-primary border-opacity-25">
+                    <i class="bi bi-shop me-1"></i> {{ \App\Models\Setting::getValue('shop_name', 'Ali Cut Peace') }} Management System
+                </span>
+                <h3 class="fw-bold mb-1 text-white">Welcome back, {{ Auth::user()->name }}!</h3>
+                <p class="text-white-50 mb-0">
+                    <i class="bi bi-calendar3 me-1"></i> {{ now()->format('l, d F Y') }} 
+                    <span class="mx-2">•</span> 
+                    Comprehensive Overview of Sales, Recoveries, Dues & Inventory.
+                </p>
+            </div>
+            <div class="col-lg-5 text-lg-end">
+                <div class="d-flex flex-wrap gap-1.5 gap-sm-2 justify-content-start justify-content-lg-end">
+                    <a href="{{ route('admin.sales.pos') }}" class="btn btn-primary quick-action-btn shadow-sm">
+                        <i class="bi bi-cart-plus-fill"></i> New POS Sale
+                    </a>
+                    <button type="button" class="btn btn-success quick-action-btn shadow-sm" data-bs-toggle="modal" data-bs-target="#receiveRecoveryModal">
+                        <i class="bi bi-cash-coin"></i> Receive Recovery
+                    </button>
+                    <a href="{{ route('admin.purchases.create') }}" class="btn btn-outline-light quick-action-btn">
+                        <i class="bi bi-truck"></i> Add Purchase
+                    </a>
+                    <a href="{{ route('admin.expenses.create') }}" class="btn btn-outline-light quick-action-btn">
+                        <i class="bi bi-wallet2"></i> Add Expense
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Stats Cards -->
+    <!-- ============================================================== -->
+    <!-- SECTION 1: RECOVERIES & DUES OVERVIEW -->
+    <!-- ============================================================== -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-shield-check text-success me-2"></i>Dues & Recoveries Summary
+        </h5>
+        <span class="text-muted small">Live Real-time Ledger Data</span>
+    </div>
+
+    <div class="row g-2 g-sm-3 mb-3 mb-md-4">
+        <!-- 1. Customer Outstanding Dues -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card-v2 bg-gradient-due shadow-sm h-100">
+                <div class="card-body p-3 p-xl-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="text-white-50 text-uppercase fw-bold small">Customer Dues</span>
+                            <span class="badge bg-black bg-opacity-25 text-white">Receivable</span>
+                        </div>
+                        <h2 class="fw-bold mb-1 text-white stat-card-amount-lg">Rs. {{ number_format($totalCustomerDues, 0) }}</h2>
+                        <p class="mb-0 text-white-50 small">
+                            <i class="bi bi-people-fill me-1"></i> <strong>{{ $customersWithDuesCount }}</strong> customers owe payments
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2 border-top border-white border-opacity-10 d-flex justify-content-between align-items-center">
+                        <small class="text-white-50 text-truncate me-2">Unpaid: Rs. {{ number_format($unpaidSalesDue, 0) }}</small>
+                        <a href="#dueCustomersSection" class="text-white text-decoration-none small fw-semibold flex-shrink-0">
+                            View List <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Customer Recoveries -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card-v2 bg-gradient-recovery shadow-sm h-100">
+                <div class="card-body p-3 p-xl-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="text-white-50 text-uppercase fw-bold small">Customer Recoveries</span>
+                            <span class="badge bg-black bg-opacity-25 text-white">Collected</span>
+                        </div>
+                        <h2 class="fw-bold mb-1 text-white stat-card-amount-lg">Rs. {{ number_format($todayRecoveries, 0) }}</h2>
+                        <p class="mb-0 text-white-50 small">
+                            <i class="bi bi-check-circle-fill me-1"></i> Today's recovery collection
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2 border-top border-white border-opacity-10 d-flex justify-content-between align-items-center">
+                        <small class="text-white-50 text-truncate me-2">Month: Rs. {{ number_format($monthlyRecoveries, 0) }}</small>
+                        <button type="button" class="btn btn-sm btn-light py-0 px-2 fw-semibold text-success flex-shrink-0" data-bs-toggle="modal" data-bs-target="#receiveRecoveryModal">
+                            + Collect
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Supplier Payables -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card-v2 bg-gradient-payable shadow-sm h-100">
+                <div class="card-body p-3 p-xl-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="text-white-50 text-uppercase fw-bold small">Supplier Payables</span>
+                            <span class="badge bg-black bg-opacity-25 text-white">Payable</span>
+                        </div>
+                        <h2 class="fw-bold mb-1 text-white stat-card-amount-lg">Rs. {{ number_format($totalSupplierDues, 0) }}</h2>
+                        <p class="mb-0 text-white-50 small">
+                            <i class="bi bi-truck me-1"></i> <strong>{{ $suppliersWithDuesCount }}</strong> suppliers to pay
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2 border-top border-white border-opacity-10 d-flex justify-content-between align-items-center">
+                        <small class="text-white-50 text-truncate me-2">Unpaid: Rs. {{ number_format($unpaidPurchasesDue, 0) }}</small>
+                        <a href="{{ route('admin.suppliers.index') }}" class="text-white text-decoration-none small fw-semibold flex-shrink-0">
+                            Suppliers <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Today Net Cash Flow -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card-v2 bg-gradient-cashflow shadow-sm h-100">
+                <div class="card-body p-3 p-xl-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="text-white-50 text-uppercase fw-bold small">Today Net Cash</span>
+                            <span class="badge bg-black bg-opacity-25 text-white">Cashflow</span>
+                        </div>
+                        <h2 class="fw-bold mb-1 text-white stat-card-amount-lg">Rs. {{ number_format($todayTotalCashIn, 0) }}</h2>
+                        <p class="mb-0 text-white-50 small text-truncate">
+                            <i class="bi bi-wallet-fill me-1"></i> Sales: Rs. {{ number_format($todaySalesPaid, 0) }} + Recv: Rs. {{ number_format($todayRecoveries, 0) }}
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2 border-top border-white border-opacity-10 d-flex justify-content-between align-items-center">
+                        <small class="text-white-50 text-truncate me-2">Out: Rs. {{ number_format($todayTotalCashOut, 0) }}</small>
+                        <span class="badge bg-white text-primary fw-bold flex-shrink-0">
+                            Net: Rs. {{ number_format($todayNetCashFlow, 0) }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- SECTION 2: CORE BUSINESS METRICS ROW -->
+    <!-- ============================================================== -->
+    <div class="row g-2 g-sm-3 mb-3 mb-md-4">
+        <!-- Today's Sales Card -->
+        <div class="col-6 col-lg-3">
+            <div class="card stat-card-v2 border-0 shadow-sm bg-white h-100">
+                <div class="card-body p-2.5 p-sm-3 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between mb-1 mb-sm-2">
+                            <span class="stat-card-title text-muted fw-bold text-uppercase">Today's Sales</span>
+                            <div class="card-icon-bubble bg-soft-primary">
+                                <i class="bi bi-cart-check-fill text-primary"></i>
+                            </div>
+                        </div>
+                        <div class="stat-card-amount fw-bold text-dark">Rs. {{ number_format($todaySales, 0) }}</div>
+                    </div>
+                    <div class="stat-card-footer-meta">
+                        <span class="meta-item"><i class="bi bi-receipt"></i> {{ $todaySalesCount }} Bills today</span>
+                        <span class="badge badge-soft-info">Yesterday: Rs. {{ number_format($yesterdaySales, 0) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- This Month Sales Card -->
+        <div class="col-6 col-lg-3">
+            <div class="card stat-card-v2 border-0 shadow-sm bg-white h-100">
+                <div class="card-body p-2.5 p-sm-3 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between mb-1 mb-sm-2">
+                            <span class="stat-card-title text-muted fw-bold text-uppercase">Monthly Sales</span>
+                            <div class="card-icon-bubble bg-soft-success">
+                                <i class="bi bi-graph-up-arrow text-success"></i>
+                            </div>
+                        </div>
+                        <div class="stat-card-amount fw-bold text-dark">Rs. {{ number_format($monthlySales, 0) }}</div>
+                    </div>
+                    <div class="stat-card-footer-meta">
+                        <span class="meta-item"><i class="bi bi-receipt-cutoff"></i> {{ $monthlySalesCount }} Bills this month</span>
+                        <span class="badge badge-soft-success">Week: Rs. {{ number_format($weeklySales, 0) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Stock Valuation Card -->
+        <div class="col-6 col-lg-3">
+            <div class="card stat-card-v2 border-0 shadow-sm bg-white h-100">
+                <div class="card-body p-2.5 p-sm-3 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between mb-1 mb-sm-2">
+                            <span class="stat-card-title text-muted fw-bold text-uppercase">Stock Value</span>
+                            <div class="card-icon-bubble bg-soft-warning">
+                                <i class="bi bi-boxes text-warning"></i>
+                            </div>
+                        </div>
+                        <div class="stat-card-amount fw-bold text-dark">Rs. {{ number_format($inventoryCostValue, 0) }}</div>
+                    </div>
+                    <div class="stat-card-footer-meta">
+                        <span class="meta-item"><i class="bi bi-box-seam"></i> {{ number_format($totalStockQty) }} Items</span>
+                        <span class="badge badge-soft-warning">Retail: Rs. {{ number_format($inventoryRetailValue, 0) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monthly Profit & Loss Card -->
+        <div class="col-6 col-lg-3">
+            <div class="card stat-card-v2 border-0 shadow-sm bg-white h-100">
+                <div class="card-body p-2.5 p-sm-3 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between mb-1 mb-sm-2">
+                            <span class="stat-card-title text-muted fw-bold text-uppercase">Month Profit</span>
+                            <div class="card-icon-bubble {{ $monthlyNetProfit >= 0 ? 'bg-soft-success' : 'bg-soft-danger' }}">
+                                <i class="bi {{ $monthlyNetProfit >= 0 ? 'bi-cash-coin text-success' : 'bi-dash-circle text-danger' }}"></i>
+                            </div>
+                        </div>
+                        <div class="stat-card-amount fw-bold {{ $monthlyNetProfit >= 0 ? 'text-success' : 'text-danger' }}">
+                            Rs. {{ number_format($monthlyNetProfit, 0) }}
+                        </div>
+                    </div>
+                    <div class="stat-card-footer-meta">
+                        <span class="meta-item">Gross: Rs. {{ number_format($monthlyGrossProfit, 0) }}</span>
+                        <span class="badge badge-soft-danger">Exp: Rs. {{ number_format($monthlyExpenses, 0) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mini stats bar -->
+    <div class="row g-2 mb-3 mb-md-4">
+        <div class="col-6 col-md-3">
+            <div class="p-2 px-2.5 px-sm-3 bg-white border rounded shadow-sm d-flex justify-content-between align-items-center mini-stat-card">
+                <div>
+                    <small class="text-muted d-block">Total Products</small>
+                    <span class="fw-bold fs-6">{{ $totalProducts }}</span>
+                </div>
+                <span class="badge {{ $lowStockProducts > 0 ? 'bg-warning text-dark' : 'bg-light text-muted' }}">
+                    {{ $lowStockProducts }} Low Stock
+                </span>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 px-2.5 px-sm-3 bg-white border rounded shadow-sm d-flex justify-content-between align-items-center mini-stat-card">
+                <div>
+                    <small class="text-muted d-block">Out of Stock</small>
+                    <span class="fw-bold fs-6 text-danger">{{ $outOfStockProducts }}</span>
+                </div>
+                <a href="{{ route('admin.reports.stock') }}" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.75rem;">Fix</a>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 px-2.5 px-sm-3 bg-white border rounded shadow-sm d-flex justify-content-between align-items-center mini-stat-card">
+                <div>
+                    <small class="text-muted d-block">Month Purchases</small>
+                    <span class="fw-bold fs-6 text-dark">Rs. {{ number_format($monthlyPurchases, 0) }}</span>
+                </div>
+                <span class="badge bg-light text-dark">{{ $totalSuppliers }} Suppliers</span>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 px-2.5 px-sm-3 bg-white border rounded shadow-sm d-flex justify-content-between align-items-center mini-stat-card">
+                <div>
+                    <small class="text-muted d-block">Sales Returns</small>
+                    <span class="fw-bold fs-6 text-danger">Rs. {{ number_format($totalSalesReturns, 0) }}</span>
+                </div>
+                <span class="badge bg-light text-muted">Returns</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- SECTION 3: ANALYTICS CHARTS ROW -->
+    <!-- ============================================================== -->
     <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <p class="stat-label mb-1">Total Products</p>
-                            <h3 class="stat-number mb-0">{{ $totalProducts }}</h3>
-                        </div>
-                        <div class="stat-icon bg-soft-primary"><i class="bi bi-box-seam-fill text-primary"></i></div>
+        <!-- 14-Days Sales vs Purchases vs Recoveries Chart -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-2.5 py-sm-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark">
+                            <i class="bi bi-graph-up text-primary me-2"></i>14-Day Performance Trend
+                        </h6>
+                        <small class="text-muted">Daily comparison of Sales, Purchases & Customer Recoveries</small>
                     </div>
-                    <small class="text-muted">{{ $lowStockProducts }} low stock items</small>
+                    <div class="d-flex flex-wrap gap-1.5 gap-sm-2">
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">
+                            ● Sales
+                        </span>
+                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
+                            ● Recoveries
+                        </span>
+                        <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">
+                            ● Purchases
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div style="height: 290px;">
+                        <canvas id="trendChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <p class="stat-label mb-1">Today's Sales</p>
-                            <h3 class="stat-number mb-0">${{ number_format($todaySales, 2) }}</h3>
-                        </div>
-                        <div class="stat-icon bg-soft-success"><i class="bi bi-cash-stack text-success"></i></div>
-                    </div>
-                    <small class="text-muted">This month: ${{ number_format($monthlySales, 2) }}</small>
+
+        <!-- Financial Distribution & Payment Methods -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-pie-chart-fill text-success me-2"></i>Dues vs Recoveries Breakdown
+                    </h6>
+                    <small class="text-muted">Financial Health Balance</small>
                 </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <p class="stat-label mb-1">Customers</p>
-                            <h3 class="stat-number mb-0">{{ $totalCustomers }}</h3>
-                        </div>
-                        <div class="stat-icon bg-soft-warning"><i class="bi bi-people-fill text-warning"></i></div>
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div style="height: 180px; position: relative;">
+                        <canvas id="balanceDoughnutChart"></canvas>
                     </div>
-                    <small class="text-muted">{{ $totalSuppliers }} Suppliers</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <p class="stat-label mb-1">Total Revenue</p>
-                            <h3 class="stat-number mb-0">${{ number_format($totalRevenue, 2) }}</h3>
+                    <div class="mt-3 pt-3 border-top">
+                        <div class="d-flex justify-content-between align-items-center mb-1 small">
+                            <span class="text-muted"><i class="bi bi-circle-fill text-danger me-1"></i> Customer Dues</span>
+                            <span class="fw-bold text-danger">Rs. {{ number_format($totalCustomerDues, 0) }}</span>
                         </div>
-                        <div class="stat-icon bg-soft-danger"><i class="bi bi-graph-up-arrow text-danger"></i></div>
+                        <div class="d-flex justify-content-between align-items-center mb-1 small">
+                            <span class="text-muted"><i class="bi bi-circle-fill text-success me-1"></i> Month Recoveries</span>
+                            <span class="fw-bold text-success">Rs. {{ number_format($monthlyRecoveries, 0) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1 small">
+                            <span class="text-muted"><i class="bi bi-circle-fill text-warning me-1"></i> Supplier Payables</span>
+                            <span class="fw-bold text-warning">Rs. {{ number_format($totalSupplierDues, 0) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center small">
+                            <span class="text-muted"><i class="bi bi-circle-fill text-info me-1"></i> Month Expenses</span>
+                            <span class="fw-bold text-info">Rs. {{ number_format($monthlyExpenses, 0) }}</span>
+                        </div>
                     </div>
-                    <small class="text-muted">Expenses: ${{ number_format($totalExpenses, 2) }}</small>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row g-3">
-        <!-- Low Stock Alerts -->
-        @if($lowStockItems->count() > 0)
-        <div class="col-md-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-danger text-white">
-                    <h6 class="mb-0"><i class="bi bi-exclamation-triangle me-2"></i>Low Stock Alerts ({{ $lowStockProducts }})</h6>
+    <!-- ============================================================== -->
+    <!-- SECTION 4: ACTIONABLE TABLES (DUES & RECOVERIES FOCUS) -->
+    <!-- ============================================================== -->
+    <div class="row g-3 mb-4" id="dueCustomersSection">
+        <!-- TOP CUSTOMERS WITH HIGHEST DUES (MUST RECOVER) -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-danger">
+                            <i class="bi bi-exclamation-circle-fill me-2"></i>Top Customers with Highest Dues
+                        </h6>
+                        <small class="text-muted">Customers who owe payments to your shop</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#receiveRecoveryModal">
+                        <i class="bi bi-plus-lg me-1"></i> Quick Recovery
+                    </button>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm mb-0">
+                        <table class="table table-custom table-hover mb-0">
                             <thead class="table-light">
-                                <tr><th>Product</th><th>Stock</th><th>Min Alert</th><th>Action</th></tr>
+                                <tr>
+                                    <th>Customer Name</th>
+                                    <th>Phone</th>
+                                    <th class="text-end">Balance Due</th>
+                                    <th class="text-center">Sales</th>
+                                    <th class="text-center">Action</th>
+                                </tr>
                             </thead>
                             <tbody>
-                                @foreach($lowStockItems as $product)
+                                @forelse($topDueCustomers as $customer)
                                 <tr>
-                                    <td>{{ $product->name }}</td>
-                                    <td><span class="badge bg-danger">{{ $product->quantity }}</span></td>
-                                    <td>{{ $product->min_stock_alert }}</td>
-                                    <td><a href="{{ route('admin.products.edit', $product) }}" class="btn btn-sm btn-outline-primary">Restock</a></td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="card-icon-bubble bg-soft-danger" style="width: 32px; height: 32px; font-size: 0.9rem;">
+                                                <i class="bi bi-person-fill text-danger"></i>
+                                            </div>
+                                            <div>
+                                                <span class="fw-bold text-dark">
+                                                    {{ $customer->name }}
+                                                </span>
+                                                @if($customer->address)
+                                                    <div class="text-muted" style="font-size: 0.75rem;">{{ Str::limit($customer->address, 25) }}</div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if($customer->phone)
+                                            <a href="tel:{{ $customer->phone }}" class="text-decoration-none text-muted small">
+                                                <i class="bi bi-telephone text-primary me-1"></i>{{ $customer->phone }}
+                                            </a>
+                                        @else
+                                            <span class="text-muted small">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-end fw-bold text-danger">
+                                        Rs. {{ number_format($customer->balance, 2) }}
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge badge-soft-primary">{{ $customer->sales_count }}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button type="button" 
+                                                    class="btn btn-outline-success btn-sm quick-pay-btn" 
+                                                    data-id="{{ $customer->id }}"
+                                                    data-name="{{ $customer->name }}"
+                                                    data-balance="{{ $customer->balance }}"
+                                                    title="Record Recovery Payment">
+                                                <i class="bi bi-cash-coin me-1"></i> Recover
+                                            </button>
+                                            <a href="{{ route('admin.customers.show', $customer) }}" class="btn btn-outline-secondary btn-sm" title="Ledger">
+                                                <i class="bi bi-journal-text"></i>
+                                            </a>
+                                        </div>
+                                    </td>
                                 </tr>
-                                @endforeach
+                                @empty
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        <i class="bi bi-emoji-smile fs-3 text-success d-block mb-1"></i>
+                                        Great! No outstanding customer dues currently.
+                                    </td>
+                                </tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>
                 </div>
+                <div class="card-footer bg-white border-top text-center py-2">
+                    <a href="{{ route('admin.customers.index') }}" class="text-decoration-none small text-primary fw-semibold">
+                        View All Customers & Ledgers ({{ $totalCustomers }}) <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
             </div>
         </div>
-        @endif
 
-        <!-- Recent Sales -->
-        <div class="col-md-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h6 class="mb-0"><i class="bi bi-receipt me-2"></i>Recent Sales</h6>
+        <!-- RECENT CUSTOMER RECOVERIES (COLLECTIONS LOG) -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-success">
+                            <i class="bi bi-clock-history me-2"></i>Recent Recoveries
+                        </h6>
+                        <small class="text-muted">Latest customer debt collections</small>
+                    </div>
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                        Total: Rs. {{ number_format($totalRecoveries, 0) }}
+                    </span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm mb-0">
+                        <table class="table table-custom table-hover mb-0">
                             <thead class="table-light">
-                                <tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Date</th></tr>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($recentRecoveries as $payment)
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold text-dark">
+                                            {{ $payment->paymentable->name ?? 'Customer' }}
+                                        </div>
+                                        @if($payment->notes)
+                                            <small class="text-muted" style="font-size: 0.72rem;">{{ Str::limit($payment->notes, 20) }}</small>
+                                        @endif
+                                    </td>
+                                    <td class="fw-bold text-success">
+                                        +Rs. {{ number_format($payment->amount, 2) }}
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-soft-info">{{ $payment->payment_method ?? 'Cash' }}</span>
+                                    </td>
+                                    <td class="text-muted small">
+                                        {{ \Carbon\Carbon::parse($payment->payment_date)->format('d M Y') }}
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="4" class="text-center py-4 text-muted">
+                                        <i class="bi bi-inbox fs-3 text-muted d-block mb-1"></i>
+                                        No customer recovery payments recorded yet.
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-top text-center py-2">
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none text-success fw-semibold" data-bs-toggle="modal" data-bs-target="#receiveRecoveryModal">
+                        <i class="bi bi-plus-circle me-1"></i> Record New Recovery Payment
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- SECTION 5: INVENTORY ALERTS & TOP SELLING PRODUCTS -->
+    <!-- ============================================================== -->
+    <div class="row g-3 mb-4">
+        <!-- CRITICAL LOW STOCK & OUT OF STOCK -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-warning">
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Stock Alerts
+                        </h6>
+                        <small class="text-muted">Items running out of stock or below threshold</small>
+                    </div>
+                    <span class="badge bg-warning text-dark">{{ $lowStockProducts + $outOfStockProducts }} Items</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-custom table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Category</th>
+                                    <th class="text-center">Stock</th>
+                                    <th class="text-center">Min Alert</th>
+                                    <th class="text-end">Price</th>
+                                    <th class="text-center">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($alertProducts as $product)
+                                <tr>
+                                    <td>
+                                        <span class="fw-semibold text-dark">{{ $product->name }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-soft-primary">{{ $product->category->name ?? 'General' }}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        @if($product->quantity <= 0)
+                                            <span class="badge bg-danger">Out of Stock (0)</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">{{ $product->quantity }} Left</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center text-muted small">{{ $product->min_stock_alert }}</td>
+                                    <td class="text-end small">Rs. {{ number_format($product->selling_price, 2) }}</td>
+                                    <td class="text-center">
+                                        <a href="{{ route('admin.products.edit', $product) }}" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.78rem;">
+                                            Restock
+                                        </a>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        <i class="bi bi-check-circle fs-3 text-success d-block mb-1"></i>
+                                        All inventory stocks are healthy!
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-top text-center py-2">
+                    <a href="{{ route('admin.reports.stock') }}" class="text-decoration-none small text-primary fw-semibold">
+                        View Complete Inventory Stock Report <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOP SELLING PRODUCTS -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark">
+                            <i class="bi bi-award-fill text-warning me-2"></i>Top Fast-Moving Products
+                        </h6>
+                        <small class="text-muted">Best sellers based on sales volume</small>
+                    </div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">Top Performance</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-custom table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Category</th>
+                                    <th class="text-center">Units Sold</th>
+                                    <th class="text-end">Revenue</th>
+                                    <th class="text-center">Stock</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($topSellingProducts as $item)
+                                <tr>
+                                    <td class="fw-semibold text-dark">{{ $item->name }}</td>
+                                    <td><span class="badge badge-soft-info">{{ $item->category_name ?? 'General' }}</span></td>
+                                    <td class="text-center"><span class="badge badge-soft-success fw-bold">{{ $item->total_sold }} Sold</span></td>
+                                    <td class="text-end fw-bold text-dark">Rs. {{ number_format($item->total_revenue, 2) }}</td>
+                                    <td class="text-center">
+                                        <span class="badge {{ $item->stock > 5 ? 'badge-soft-primary' : 'badge-soft-danger' }}">
+                                            {{ $item->stock }} left
+                                        </span>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        No sales item data recorded yet.
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-top text-center py-2">
+                    <a href="{{ route('admin.reports.sales') }}" class="text-decoration-none small text-primary fw-semibold">
+                        View Detailed Sales Analytics <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- SECTION 6: RECENT OPERATIONS (SALES, PURCHASES, EXPENSES) -->
+    <!-- ============================================================== -->
+    <div class="row g-3 mb-4">
+        <!-- Recent Invoices / Sales -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark">
+                            <i class="bi bi-receipt-cutoff text-primary me-2"></i>Recent Sales Invoices
+                        </h6>
+                    </div>
+                    <a href="{{ route('admin.sales.index') }}" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.78rem;">
+                        All Sales
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-custom table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Invoice #</th>
+                                    <th>Customer</th>
+                                    <th class="text-end">Total</th>
+                                    <th class="text-center">Status</th>
+                                    <th>Date</th>
+                                </tr>
                             </thead>
                             <tbody>
                                 @forelse($recentSales as $sale)
                                 <tr>
-                                    <td><a href="{{ route('admin.sales.show', $sale) }}">{{ $sale->invoice_number }}</a></td>
-                                    <td>{{ $sale->customer->name ?? 'Walk-in' }}</td>
-                                    <td>${{ number_format($sale->total, 2) }}</td>
-                                    <td>{{ $sale->sale_date }}</td>
+                                    <td>
+                                        <span class="fw-bold text-dark font-monospace">
+                                            {{ $sale->invoice_number }}
+                                        </span>
+                                    </td>
+                                    <td>{{ $sale->customer->name ?? 'Walk-in Customer' }}</td>
+                                    <td class="text-end fw-bold text-dark">Rs. {{ number_format($sale->total, 2) }}</td>
+                                    <td class="text-center">
+                                        @if($sale->payment_status == 'Paid')
+                                            <span class="badge badge-soft-success">Paid</span>
+                                        @elseif($sale->payment_status == 'Partial')
+                                            <span class="badge badge-soft-warning">Partial</span>
+                                        @else
+                                            <span class="badge badge-soft-danger">Due</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-muted small">{{ \Carbon\Carbon::parse($sale->sale_date)->format('d M Y') }}</td>
                                 </tr>
                                 @empty
-                                <tr><td colspan="4" class="text-center text-muted py-3">No sales yet</td></tr>
+                                <tr><td colspan="5" class="text-center py-4 text-muted">No sales recorded yet.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -132,35 +888,352 @@
             </div>
         </div>
 
-        <!-- Recent Purchases -->
-        <div class="col-md-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-success text-white">
-                    <h6 class="mb-0"><i class="bi bi-cart-plus me-2"></i>Recent Purchases</h6>
+        <!-- Recent Purchases & Expenses Column -->
+        <div class="col-lg-6">
+            <div class="row g-3">
+                <!-- Recent Purchases -->
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                            <h6 class="fw-bold mb-0 text-dark">
+                                <i class="bi bi-truck text-success me-2"></i>Recent Purchases
+                            </h6>
+                            <a href="{{ route('admin.purchases.index') }}" class="btn btn-sm btn-outline-success py-0 px-2" style="font-size: 0.78rem;">
+                                All Purchases
+                            </a>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-custom table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Bill #</th>
+                                            <th>Supplier</th>
+                                            <th class="text-end">Total Cost</th>
+                                            <th class="text-center">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse($recentPurchases as $purchase)
+                                        <tr>
+                                            <td>
+                                                <span class="fw-semibold text-dark font-monospace">
+                                                    {{ $purchase->purchase_number }}
+                                                </span>
+                                            </td>
+                                            <td>{{ $purchase->supplier->name ?? 'Supplier' }}</td>
+                                            <td class="text-end fw-bold">Rs. {{ number_format($purchase->total_cost, 2) }}</td>
+                                            <td class="text-center">
+                                                <span class="badge {{ $purchase->payment_status == 'Paid' ? 'badge-soft-success' : 'badge-soft-danger' }}">
+                                                    {{ $purchase->payment_status }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        @empty
+                                        <tr><td colspan="4" class="text-center py-3 text-muted">No purchases recorded yet.</td></tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-sm mb-0">
-                            <thead class="table-light">
-                                <tr><th>Purchase #</th><th>Supplier</th><th>Total</th><th>Date</th></tr>
-                            </thead>
-                            <tbody>
-                                @forelse($recentPurchases as $purchase)
-                                <tr>
-                                    <td><a href="{{ route('admin.purchases.show', $purchase) }}">{{ $purchase->purchase_number }}</a></td>
-                                    <td>{{ $purchase->supplier->name ?? 'N/A' }}</td>
-                                    <td>${{ number_format($purchase->total_cost, 2) }}</td>
-                                    <td>{{ $purchase->purchase_date }}</td>
-                                </tr>
-                                @empty
-                                <tr><td colspan="4" class="text-center text-muted py-3">No purchases yet</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+
+                <!-- Recent Expenses -->
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                            <h6 class="fw-bold mb-0 text-dark">
+                                <i class="bi bi-wallet2 text-danger me-2"></i>Recent Expenses
+                            </h6>
+                            <a href="{{ route('admin.expenses.index') }}" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.78rem;">
+                                All Expenses
+                            </a>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-custom table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Category</th>
+                                            <th>Description</th>
+                                            <th class="text-end">Amount</th>
+                                            <th>Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse($recentExpenses as $expense)
+                                        <tr>
+                                            <td><span class="badge badge-soft-warning">{{ $expense->category }}</span></td>
+                                            <td class="text-muted small">{{ Str::limit($expense->description ?? '-', 25) }}</td>
+                                            <td class="text-end fw-bold text-danger">Rs. {{ number_format($expense->amount, 2) }}</td>
+                                            <td class="text-muted small">{{ \Carbon\Carbon::parse($expense->expense_date)->format('d M') }}</td>
+                                        </tr>
+                                        @empty
+                                        <tr><td colspan="4" class="text-center py-3 text-muted">No expenses recorded.</td></tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+</div>
+
+<!-- ============================================================== -->
+<!-- MODAL: QUICK CUSTOMER RECOVERY PAYMENT -->
+<!-- ============================================================== -->
+<div class="modal fade" id="receiveRecoveryModal" tabindex="-1" aria-labelledby="receiveRecoveryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 1rem;">
+            <div class="modal-header bg-success text-white" style="border-top-left-radius: 1rem; border-top-right-radius: 1rem;">
+                <h5 class="modal-title fw-bold" id="receiveRecoveryModalLabel">
+                    <i class="bi bi-cash-coin me-2"></i>Receive Customer Recovery
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="recoveryPaymentForm" action="" method="POST">
+                @csrf
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-dark">Select Customer <span class="text-danger">*</span></label>
+                        <select name="customer_id" id="recoveryCustomerId" class="form-select form-select-lg" required>
+                            <option value="">-- Choose Customer with Due Balance --</option>
+                            @foreach($allDueCustomers as $dueCust)
+                                <option value="{{ $dueCust->id }}" data-balance="{{ $dueCust->balance }}">
+                                    {{ $dueCust->name }} (Due: Rs. {{ number_format($dueCust->balance, 2) }}) {{ $dueCust->phone ? ' - ' . $dueCust->phone : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="p-3 mb-3 bg-light rounded border d-flex justify-content-between align-items-center">
+                        <span class="text-muted">Current Outstanding Due:</span>
+                        <span class="fs-5 fw-bold text-danger" id="currentDueDisplay">Rs. 0.00</span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-dark">Amount Received <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">Rs.</span>
+                                <input type="number" step="0.01" name="amount" id="recoveryAmountInput" class="form-control form-control-lg fw-bold text-success" placeholder="0.00" required min="1">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-dark">Receiving Account (Khatay)</label>
+                            <select name="account_id" class="form-select form-select-lg" required>
+                                @foreach(\App\Models\Account::where('is_active', true)->get() as $acc)
+                                    <option value="{{ $acc->id }}">{{ $acc->name }} @if($acc->bank_name && $acc->bank_name !== $acc->name)({{ $acc->bank_name }})@endif</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-dark">Recovery Date</label>
+                        <input type="date" name="payment_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold text-dark">Notes / Reference</label>
+                        <input type="text" name="notes" class="form-control" placeholder="e.g. Cleared installment / Partial recovery">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success px-4 fw-semibold" id="submitRecoveryBtn" disabled>
+                        <i class="bi bi-check2-circle me-1"></i> Save Recovery Payment
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // -------------------------------------------------------------
+    // 1. CHART: 14-Days Sales vs Purchases vs Recoveries
+    // -------------------------------------------------------------
+    const trendCtx = document.getElementById('trendChart');
+    if (trendCtx) {
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: {!! json_encode($chartDates) !!},
+                datasets: [
+                    {
+                        label: 'Sales',
+                        data: {!! json_encode($chartSales) !!},
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79, 70, 229, 0.08)',
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        borderWidth: 2.5
+                    },
+                    {
+                        label: 'Customer Recoveries',
+                        data: {!! json_encode($chartRecoveries) !!},
+                        borderColor: '#10b981',
+                        backgroundColor: 'transparent',
+                        borderDash: [5, 5],
+                        tension: 0.35,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        borderWidth: 2.5
+                    },
+                    {
+                        label: 'Purchases',
+                        data: {!! json_encode($chartPurchases) !!},
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'transparent',
+                        tension: 0.35,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': Rs. ' + Number(context.raw).toLocaleString();
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                if (value >= 1000) {
+                                    return 'Rs ' + (value / 1000) + 'k';
+                                }
+                                return 'Rs ' + value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // -------------------------------------------------------------
+    // 2. CHART: Dues vs Recoveries Breakdown Doughnut
+    // -------------------------------------------------------------
+    const doughnutCtx = document.getElementById('balanceDoughnutChart');
+    if (doughnutCtx) {
+        new Chart(doughnutCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Customer Dues', 'Month Recoveries', 'Supplier Payables', 'Month Expenses'],
+                datasets: [{
+                    data: [
+                        {{ $totalCustomerDues > 0 ? $totalCustomerDues : 1 }},
+                        {{ $monthlyRecoveries > 0 ? $monthlyRecoveries : 0 }},
+                        {{ $totalSupplierDues > 0 ? $totalSupplierDues : 0 }},
+                        {{ $monthlyExpenses > 0 ? $monthlyExpenses : 0 }}
+                    ],
+                    backgroundColor: [
+                        '#ef4444', // Customer Dues (Red)
+                        '#10b981', // Month Recoveries (Green)
+                        '#f59e0b', // Supplier Payables (Yellow/Orange)
+                        '#0ea5e9'  // Expenses (Blue)
+                    ],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': Rs. ' + Number(context.raw).toLocaleString();
+                            }
+                        }
+                    }
+                },
+                cutout: '72%'
+            }
+        });
+    }
+
+    // -------------------------------------------------------------
+    // 3. QUICK RECOVERY MODAL LOGIC
+    // -------------------------------------------------------------
+    const modalEl = document.getElementById('receiveRecoveryModal');
+    const recoveryForm = document.getElementById('recoveryPaymentForm');
+    const customerSelect = document.getElementById('recoveryCustomerId');
+    const amountInput = document.getElementById('recoveryAmountInput');
+    const dueDisplay = document.getElementById('currentDueDisplay');
+    const submitBtn = document.getElementById('submitRecoveryBtn');
+
+    function updateCustomerAction(customerId, balance) {
+        if (!customerId) {
+            recoveryForm.action = '';
+            dueDisplay.textContent = 'Rs. 0.00';
+            amountInput.value = '';
+            submitBtn.disabled = true;
+            return;
+        }
+        recoveryForm.action = '{{ url("admin/customers") }}/' + customerId + '/payment';
+        dueDisplay.textContent = 'Rs. ' + Number(balance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        amountInput.value = balance > 0 ? balance : '';
+        submitBtn.disabled = false;
+    }
+
+    if (customerSelect) {
+        customerSelect.addEventListener('change', function () {
+            const selectedOpt = this.options[this.selectedIndex];
+            const balance = selectedOpt ? selectedOpt.getAttribute('data-balance') : 0;
+            updateCustomerAction(this.value, balance);
+        });
+    }
+
+    // Click "Recover" button directly from table row
+    document.querySelectorAll('.quick-pay-btn').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const customerId = this.getAttribute('data-id');
+            const customerBalance = this.getAttribute('data-balance');
+
+            if (customerSelect) {
+                customerSelect.value = customerId;
+                updateCustomerAction(customerId, customerBalance);
+            }
+
+            const bootstrapModal = new bootstrap.Modal(modalEl);
+            bootstrapModal.show();
+        });
+    });
+});
+</script>
+@endpush
