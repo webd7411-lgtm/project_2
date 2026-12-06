@@ -8,7 +8,7 @@ class WarehouseStock extends Model
 {
     protected $table = 'warehouse_stock';
 
-    protected $fillable = ['warehouse_id', 'product_id', 'quantity'];
+    protected $fillable = ['warehouse_id', 'product_id', 'variant_id', 'quantity'];
 
     public function warehouse()
     {
@@ -18,5 +18,10 @@ class WarehouseStock extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'variant_id');
     }
 }

@@ -63,7 +63,7 @@ class SaleController extends Controller
             $status    = $paid >= $total ? 'Paid' : ($paid > 0 ? 'Partial' : 'Due');
 
             $sale = Sale::create([
-                'invoice_number' => 'INV-' . strtoupper(Str::random(8)),
+                'invoice_number' => \App\Services\CodeGenerator::next('sales', 'invoice_number', 'INV'),
                 'customer_id'    => $data['customer_id'] ?? null,
                 'sale_date'      => $data['sale_date'],
                 'subtotal'       => $subtotal,

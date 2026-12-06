@@ -304,7 +304,7 @@
                                 {{ \Carbon\Carbon::parse($t->payment_date)->format('d M Y') }}
                             </td>
                             <td>
-                                <a href="{{ route('admin.finance.voucher', $t->id) }}" class="fw-bold text-decoration-none text-primary" target="_blank" title="View Voucher">
+                                <a href="{{ route('admin.finance.voucher', $t->id) }}" class="fw-bold text-decoration-none text-primary" data-print-inline="true" title="Print Voucher">
                                     {{ $t->voucher_number }}
                                 </a>
                                 @if($t->reference_number)

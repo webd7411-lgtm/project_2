@@ -22,6 +22,7 @@
                         <th>Date</th>
                         <th>Total</th>
                         <th>Paid</th>
+                        <th class="text-center">Received / Ordered</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -36,19 +37,33 @@
                         <td>{{ $purchase->purchase_date }}</td>
                         <td>{{ number_format($purchase->total_cost, 2) }}</td>
                         <td>{{ number_format($purchase->paid_amount, 2) }}</td>
-                        <td>
-                            @if($purchase->is_cancelled)
-                                <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelled</span>
-                            @elseif($purchase->payment_status == 'Paid')
-                                <span class="badge bg-success">Paid</span>
-                            @elseif($purchase->payment_status == 'Partial')
-                                <span class="badge bg-warning">Partial</span>
-                            @else
-                                <span class="badge bg-danger">Due</span>
+                        <td class="text-center small">
+                            <span class="text-success fw-semibold">{{ $purchase->received_quantity + 0 }}</span>
+                            <span class="text-muted">/</span>
+                            <span class="fw-semibold">{{ $purchase->ordered_quantity + 0 }}</span>
+                            @if($purchase->pending_quantity > 0)
+                                <div class="text-danger" style="font-size:0.72rem;">Pending {{ $purchase->pending_quantity + 0 }}</div>
                             @endif
                         </td>
                         <td>
+                            <span class="badge bg-{{ $purchase->status_color }}">{{ $purchase->status_label }}</span>
+                            @unless($purchase->is_cancelled)
+                                <div class="mt-1">
+                                    @if($purchase->payment_status == 'Paid')
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Paid</span>
+                                    @elseif($purchase->payment_status == 'Partial')
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Partial</span>
+                                    @else
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Due</span>
+                                    @endif
+                                </div>
+                            @endunless
+                        </td>
+                        <td>
                             <a href="{{ route('admin.purchases.show', $purchase) }}" class="btn btn-sm btn-info text-white" title="View"><i class="bi bi-eye"></i></a>
+                            @if(!$purchase->is_cancelled && $purchase->pending_quantity > 0)
+                                <a href="{{ route('admin.purchases.receive', $purchase) }}" class="btn btn-sm btn-success" title="Receive Goods (GRN)"><i class="bi bi-box-arrow-in-down"></i></a>
+                            @endif
                             @if(!$purchase->is_cancelled)
                                 <a href="{{ route('admin.purchases.edit', $purchase) }}" class="btn btn-sm btn-warning" title="Edit Purchase"><i class="bi bi-pencil-square"></i></a>
                                 @if(auth()->user()->hasPermission('purchases.delete'))

@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\PurchaseController;
+use App\Http\Controllers\Admin\BiltyController;
+use App\Http\Controllers\Admin\GoodsReceiptController;
 use App\Http\Controllers\Admin\SaleController;
 use App\Http\Controllers\Admin\ReturnController;
 use App\Http\Controllers\Admin\ExpenseController;
@@ -21,6 +23,8 @@ use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\StockAdjustmentController;
 use App\Http\Controllers\Admin\SearchController;
+use App\Http\Controllers\Admin\AiChatController;
+use App\Http\Controllers\Admin\AiManagementController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,8 +65,19 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::resource('suppliers', SupplierController::class);
     Route::post('/suppliers/{supplier}/payment', [SupplierController::class, 'addPayment'])->name('suppliers.payment');
 
-    // Purchases
+    // Purchases (transit, bilty dispatch and goods receiving)
+    Route::get('/purchases/{purchase}/receive', [GoodsReceiptController::class, 'create'])->name('purchases.receive');
+    Route::post('/purchases/{purchase}/receive', [GoodsReceiptController::class, 'store'])->name('purchases.receive.store');
     Route::resource('purchases', PurchaseController::class);
+
+    // Bilty / Dispatch management
+    Route::get('/bilties/{bilty}/print', [BiltyController::class, 'print'])->name('bilties.print');
+    Route::resource('bilties', BiltyController::class);
+
+    // Goods Receiving Notes
+    Route::get('/grn/{goodsReceipt}/print', [GoodsReceiptController::class, 'print'])->name('grn.print');
+    Route::resource('grn', GoodsReceiptController::class)->only(['index', 'show', 'destroy'])
+        ->parameters(['grn' => 'goodsReceipt']);
 
     // Sales
     Route::get('/sales/pos', [SaleController::class, 'pos'])->name('sales.pos');
@@ -113,6 +128,7 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     // Reports
     Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/reports/purchases', [ReportController::class, 'purchases'])->name('reports.purchases');
+    Route::get('/reports/purchase-transit', [ReportController::class, 'purchaseTransit'])->name('reports.purchase-transit');
     Route::get('/reports/business-summary', [ReportController::class, 'businessSummary'])->name('reports.business-summary');
     Route::get('/reports/cashbook', [ReportController::class, 'cashbook'])->name('reports.cashbook');
     Route::get('/reports/profit', [ReportController::class, 'profit'])->name('reports.profit');
@@ -150,6 +166,13 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     // Stock Adjustments
     Route::get('/stock-adjustments', [StockAdjustmentController::class, 'index'])->name('stock-adjustments.index');
     Route::post('/stock-adjustments', [StockAdjustmentController::class, 'store'])->name('stock-adjustments.store');
+
+    // AI Assistant (AJAX, Groq) & Management
+    Route::get('/ai/manage', [AiManagementController::class, 'index'])->name('ai.manage');
+    Route::post('/ai/manage', [AiManagementController::class, 'update'])->name('ai.manage.update');
+    Route::post('/ai/chat', [AiChatController::class, 'chat'])->name('ai.chat');
+    Route::post('/ai/actions/{proposal}/confirm', [AiChatController::class, 'confirm'])->name('ai.actions.confirm');
+    Route::post('/ai/actions/{proposal}/cancel', [AiChatController::class, 'cancel'])->name('ai.actions.cancel');
 
     // Search (AJAX)
     Route::get('/search/products', [SearchController::class, 'products'])->name('search.products');

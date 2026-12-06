@@ -51,7 +51,7 @@
                         </td>
                         <td>
                             <a href="{{ route('admin.sales.show', $sale) }}" class="btn btn-sm btn-info text-white" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="{{ route('admin.sales.invoice', $sale) }}" class="btn btn-sm btn-secondary" target="_blank" title="Print"><i class="bi bi-printer"></i></a>
+                            <a href="{{ route('admin.sales.invoice', $sale) }}" class="btn btn-sm btn-secondary" data-print-inline="true" title="Print"><i class="bi bi-printer"></i></a>
                             @if(!$sale->is_cancelled)
                                 <a href="{{ route('admin.sales.edit', $sale) }}" class="btn btn-sm btn-warning" title="Edit Sale"><i class="bi bi-pencil-square"></i></a>
                                 @if(auth()->user()->hasPermission('sales.delete'))

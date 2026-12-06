@@ -34,6 +34,28 @@
 
                 <div class="row">
                     <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold">Product Type <span class="text-danger">*</span></label>
+                        <select name="product_type" id="productTypeSelect" class="form-select @error('product_type') is-invalid @enderror">
+                            <option value="normal" {{ old('product_type', 'normal') == 'normal' ? 'selected' : '' }}>Normal Product</option>
+                            <option value="set" {{ old('product_type') == 'set' ? 'selected' : '' }}>Set / Bundle Product (sets + loose pieces)</option>
+                            <option value="volume" {{ old('product_type') == 'volume' ? 'selected' : '' }}>Volume-Based Product (Volume 24, 25...)</option>
+                        </select>
+                        <small class="text-muted">Set = 1 set me kai pieces. Volume = har volume ka apna stock.</small>
+                        @error('product_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-4 mb-3" id="setSizeWrap" style="display:none;">
+                        <label class="form-label fw-bold">Pieces per Set <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">1 Set =</span>
+                            <input type="number" step="1" min="1" name="pieces_per_set" id="piecesPerSet" class="form-control" value="{{ old('pieces_per_set', old('conversion_factor', 8)) }}">
+                            <span class="input-group-text">pieces</span>
+                        </div>
+                        <small class="text-muted">Stock hamesha pieces me rahega.</small>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
                         <label class="form-label">Category</label>
                         <select name="category_id" class="form-select @error('category_id') is-invalid @enderror">
                             <option value="">Select Category</option>
@@ -147,8 +169,35 @@
                     </div>
                 </div>
 
+                <!-- Volume-Based Product Section -->
+                <div class="card border-primary mb-3" id="volumeSection" style="display:none;">
+                    <div class="card-header bg-primary text-white py-2">
+                        <i class="bi bi-collection me-1"></i> Volumes (har volume ka alag SKU, price aur stock)
+                    </div>
+                    <div class="card-body">
+                        <p class="small text-muted">Example: Volume 24, Volume 25. Har volume ki apni purchase/selling price aur apna stock hoga. Koi design management nahi.</p>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-2">
+                                <thead>
+                                    <tr>
+                                        <th style="min-width:150px">Volume Name</th>
+                                        <th style="min-width:120px">SKU / Barcode</th>
+                                        <th style="min-width:110px">Purchase</th>
+                                        <th style="min-width:110px">Selling</th>
+                                        <th style="min-width:90px">Opening Qty</th>
+                                        <th style="min-width:80px">Min Alert</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="volumeRows"></tbody>
+                            </table>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="addVolumeRow"><i class="bi bi-plus-circle me-1"></i> Add Volume</button>
+                    </div>
+                </div>
+
                 <!-- Unit Packaging / Multi-Unit Section (Moved to Bottom / Aakhir me) -->
-                <div class="card bg-light border-primary mb-3">
+                <div class="card bg-light border-primary mb-3" id="multiUnitCard">
                     <div class="card-body">
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" id="hasSubUnitToggle" {{ old('sub_unit') ? 'checked' : '' }}>
@@ -269,6 +318,65 @@ document.addEventListener('DOMContentLoaded', function() {
     subPrice.addEventListener('input', updateLabels);
 
     updateLabels();
+
+    // ===== Product type: normal / set / volume =====
+    var typeSelect = document.getElementById('productTypeSelect');
+    var setWrap = document.getElementById('setSizeWrap');
+    var volumeSection = document.getElementById('volumeSection');
+    var multiUnitCard = document.getElementById('multiUnitCard');
+    var volumeRows = document.getElementById('volumeRows');
+    var qtyInput = document.querySelector('input[name="quantity"]');
+    var qtyWrap = qtyInput ? qtyInput.closest('.col-md-3') : null;
+    var volumeIndex = 0;
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function addVolumeRow(data) {
+        data = data || {};
+        var idx = volumeIndex++;
+        var tr = document.createElement('tr');
+        tr.className = 'volume-row';
+        tr.innerHTML =
+            '<td><input type="text" name="variants[' + idx + '][name]" class="form-control form-control-sm" placeholder="Volume 24" value="' + esc(data.name) + '" required></td>' +
+            '<td><input type="text" name="variants[' + idx + '][sku]" class="form-control form-control-sm" value="' + esc(data.sku) + '"></td>' +
+            '<td><input type="number" step="0.01" min="0" name="variants[' + idx + '][purchase_price]" class="form-control form-control-sm" value="' + esc(data.purchase_price) + '"></td>' +
+            '<td><input type="number" step="0.01" min="0" name="variants[' + idx + '][selling_price]" class="form-control form-control-sm" value="' + esc(data.selling_price) + '"></td>' +
+            '<td><input type="number" step="0.01" min="0" name="variants[' + idx + '][quantity]" class="form-control form-control-sm" value="' + esc(data.quantity != null ? data.quantity : 0) + '"></td>' +
+            '<td><input type="number" step="0.01" min="0" name="variants[' + idx + '][min_stock_alert]" class="form-control form-control-sm" value="' + esc(data.min_stock_alert != null ? data.min_stock_alert : 0) + '"></td>' +
+            '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger remove-volume"><i class="bi bi-trash"></i></button></td>';
+        volumeRows.appendChild(tr);
+        tr.querySelector('.remove-volume').addEventListener('click', function () { tr.remove(); });
+    }
+
+    function applyProductType() {
+        var type = typeSelect.value;
+        setWrap.style.display = type === 'set' ? '' : 'none';
+        volumeSection.style.display = type === 'volume' ? '' : 'none';
+        multiUnitCard.style.display = type === 'normal' ? '' : 'none';
+
+        if (qtyWrap && qtyInput) {
+            qtyWrap.style.display = type === 'volume' ? 'none' : '';
+            qtyInput.disabled = type === 'volume';
+        }
+
+        if (type === 'set') {
+            if (!subUnitInput.value) subUnitInput.value = 'Set';
+            var pps = document.getElementById('piecesPerSet');
+            if (pps) { factorInput.value = pps.value; updateLabels(); }
+        }
+
+        if (type === 'volume' && !volumeRows.querySelector('.volume-row')) {
+            addVolumeRow();
+            addVolumeRow();
+        }
+    }
+
+    document.getElementById('addVolumeRow')?.addEventListener('click', function () { addVolumeRow(); });
+    document.getElementById('piecesPerSet')?.addEventListener('input', function () { factorInput.value = this.value; updateLabels(); });
+    typeSelect.addEventListener('change', applyProductType);
+    applyProductType();
 });
 </script>
 @endpush

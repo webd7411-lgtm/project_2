@@ -5,14 +5,19 @@ use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\Account;
 use App\Models\FinanceTransaction;
+use App\Services\ExpenseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
 class ExpenseController extends Controller
 {
-    public function __construct()
+    protected ExpenseService $expenses;
+
+    public function __construct(ExpenseService $expenses)
     {
+        $this->expenses = $expenses;
+
         $this->middleware('permission:expenses.view')->only(['index', 'show']);
         $this->middleware('permission:expenses.create')->only(['create', 'store']);
         $this->middleware('permission:expenses.edit')->only(['edit', 'update']);
@@ -52,29 +57,13 @@ class ExpenseController extends Controller
             'expense_date' => 'required|date',
         ]);
 
-        DB::transaction(function () use ($request) {
-            $account = Account::findOrFail($request->account_id);
-            $amount = (float)$request->amount;
-
-            $expense = Expense::create($request->all());
-
-            // Deduct from software account
-            $account->debit($amount);
-
-            // Record in Finance Transactions / Account Statement
-            FinanceTransaction::create([
-                'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_out'),
-                'type'             => 'payment_out',
-                'category'         => 'direct_expense',
-                'account_id'       => $account->id,
-                'amount'           => $amount,
-                'payment_method'   => $account->name,
-                'payment_date'     => $request->expense_date,
-                'reference_number' => 'EXP-' . $expense->id,
-                'notes'            => 'Expense: ' . $expense->category . ($expense->description ? ' (' . $expense->description . ')' : ''),
-                'user_id'          => Auth::id(),
-            ]);
-        });
+        $this->expenses->record([
+            'category'     => $request->category,
+            'account_id'   => (int) $request->account_id,
+            'amount'       => (float) $request->amount,
+            'description'  => $request->description,
+            'expense_date' => $request->expense_date,
+        ], Auth::id());
 
         return redirect()->route('admin.expenses.index')->with('success', 'Expense recorded and deducted from account successfully.');
     }

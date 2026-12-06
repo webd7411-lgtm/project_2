@@ -28,6 +28,7 @@
     @else
         <script src="{{ asset('js/app.js') }}"></script>
     @endif
+    <link rel="stylesheet" href="{{ asset('css/responsive-premium.css') }}?v={{ filemtime(public_path('css/responsive-premium.css')) }}">
     @stack('styles')
     <style>
         /* Top Navbar Global & Mobile App Styling */
@@ -83,33 +84,71 @@
                 min-height: 52px;
             }
             .top-navbar .container-fluid {
-                padding-left: 0.65rem !important;
-                padding-right: 0.65rem !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
                 flex-wrap: nowrap !important;
+                gap: 0.4rem;
+                max-width: 100%;
+            }
+            #sidebarCollapse {
+                flex-shrink: 0 !important;
+                width: 34px !important;
+                height: 34px !important;
+                padding: 0 !important;
+                margin-right: 0.15rem !important;
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                background: rgba(255, 255, 255, 0.12) !important;
+                color: #ffffff !important;
+                border-radius: 8px !important;
+            }
+            .top-navbar .navbar-brand {
+                min-width: 0 !important;
+                flex: 1 1 auto !important;
+                overflow: hidden;
+                margin-right: 0.25rem !important;
+            }
+            .top-navbar .navbar-brand > div {
+                min-width: 0;
+                overflow: hidden;
             }
             .brand-title {
-                font-size: 0.92rem !important;
+                font-size: 0.88rem !important;
                 font-weight: 700 !important;
-                max-width: 130px;
+                max-width: 100%;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                display: inline-block;
+                display: block;
             }
             .brand-icon-box {
                 width: 30px !important;
                 height: 30px !important;
-                font-size: 1rem !important;
+                font-size: 0.95rem !important;
                 border-radius: 8px !important;
             }
             .brand-logo-img {
                 height: 30px !important;
-                max-width: 85px !important;
+                max-width: 80px !important;
             }
             .user-avatar-circle {
-                width: 28px !important;
-                height: 28px !important;
-                font-size: 0.78rem !important;
+                width: 30px !important;
+                height: 30px !important;
+                font-size: 0.8rem !important;
+            }
+        }
+        @media (max-width: 767.98px) {
+            .user-dropdown-btn {
+                padding: 2px !important;
+                width: 36px !important;
+                height: 36px !important;
+                border-radius: 50% !important;
+                justify-content: center !important;
+                gap: 0 !important;
+            }
+            .user-dropdown-btn::after {
+                display: none !important;
             }
         }
     </style>
@@ -120,8 +159,8 @@
     <nav class="navbar navbar-expand-lg top-navbar sticky-top">
         <div class="container-fluid px-3">
             <!-- Mobile Toggle Button (Visible only on mobile/tablet < 992px) -->
-            <button type="button" id="sidebarCollapse" class="btn btn-sm btn-outline-light border-0 d-lg-none me-2 p-1" aria-label="Toggle navigation">
-                <i class="bi bi-list fs-3"></i>
+            <button type="button" id="sidebarCollapse" class="btn btn-sm btn-outline-light border-0 d-lg-none flex-shrink-0" aria-label="Toggle navigation">
+                <i class="bi bi-list fs-4"></i>
             </button>
 
             <!-- Brand Logo & Shop Name -->
@@ -217,13 +256,16 @@
                     <!-- 4. Purchases (Create, List, Purchase Returns) -->
                     @if(auth()->user()->hasAnyPermission(['purchases', 'returns']))
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.purchases*') || request()->routeIs('admin.returns.purchases*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.purchases*') || request()->routeIs('admin.bilties*') || request()->routeIs('admin.grn*') || request()->routeIs('admin.returns.purchases*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-cart-plus-fill me-1"></i> Purchases
                         </a>
                         <ul class="dropdown-menu dropdown-menu-dark shadow border-0">
                             @if(auth()->user()->hasPermission('purchases'))
                             <li><a class="dropdown-item {{ request()->routeIs('admin.purchases.create') ? 'active' : '' }}" href="{{ route('admin.purchases.create') }}"><i class="bi bi-plus-circle-fill me-2 text-success"></i> New Purchase Bill</a></li>
                             <li><a class="dropdown-item {{ request()->routeIs('admin.purchases.index') ? 'active' : '' }}" href="{{ route('admin.purchases.index') }}"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i> All Purchases List</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.bilties*') ? 'active' : '' }}" href="{{ route('admin.bilties.index') }}"><i class="bi bi-truck me-2 text-info"></i> Bilty / Dispatch</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.grn*') ? 'active' : '' }}" href="{{ route('admin.grn.index') }}"><i class="bi bi-box-arrow-in-down me-2 text-success"></i> Goods Receiving (GRN)</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.reports.purchase-transit') ? 'active' : '' }}" href="{{ route('admin.reports.purchase-transit') }}"><i class="bi bi-graph-up-arrow me-2 text-warning"></i> In-Transit Stock</a></li>
                             @endif
                             @if(auth()->user()->hasPermission('returns'))
                             <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
@@ -264,6 +306,7 @@
                         <ul class="dropdown-menu dropdown-menu-dark shadow border-0">
                             <li><a class="dropdown-item {{ request()->routeIs('admin.reports.sales') ? 'active' : '' }}" href="{{ route('admin.reports.sales') }}"><i class="bi bi-graph-up me-2 text-success"></i> Sales Report</a></li>
                             <li><a class="dropdown-item {{ request()->routeIs('admin.reports.purchases') ? 'active' : '' }}" href="{{ route('admin.reports.purchases') }}"><i class="bi bi-cart-check-fill me-2 text-primary"></i> Purchases Report</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.reports.purchase-transit') ? 'active' : '' }}" href="{{ route('admin.reports.purchase-transit') }}"><i class="bi bi-truck me-2 text-info"></i> Purchase Transit & Bilty</a></li>
                             <li><a class="dropdown-item {{ request()->routeIs('admin.reports.profit') ? 'active' : '' }}" href="{{ route('admin.reports.profit') }}"><i class="bi bi-cash-stack me-2 text-warning"></i> Profit & Loss Report</a></li>
                             <li><a class="dropdown-item {{ request()->routeIs('admin.reports.business-summary') ? 'active' : '' }}" href="{{ route('admin.reports.business-summary') }}"><i class="bi bi-briefcase-fill me-2 text-info"></i> Business Summary</a></li>
                             <li><a class="dropdown-item {{ request()->routeIs('admin.reports.cashbook') ? 'active' : '' }}" href="{{ route('admin.reports.cashbook') }}"><i class="bi bi-journal-bookmark-fill me-2 text-warning"></i> Cashbook Register (Roznamcha)</a></li>
@@ -280,7 +323,7 @@
                     <!-- 7. Users & Roles / Settings -->
                     @if(auth()->user()->hasAnyPermission(['users', 'settings']))
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.users*') || request()->routeIs('admin.roles*') || request()->routeIs('admin.settings*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.users*') || request()->routeIs('admin.roles*') || request()->routeIs('admin.settings*') || request()->routeIs('admin.ai.manage*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-person-gear me-1"></i> Users & Roles
                         </a>
                         <ul class="dropdown-menu dropdown-menu-dark shadow border-0">
@@ -293,6 +336,7 @@
                             @if(auth()->user()->hasPermission('settings'))
                             <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
                             <li><a class="dropdown-item {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings.index') }}"><i class="bi bi-gear-fill me-2 text-warning"></i> Shop Settings</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ai.manage*') ? 'active' : '' }}" href="{{ route('admin.ai.manage') }}"><i class="bi bi-stars me-2 text-info"></i> AI Assistant Permissions</a></li>
                             @endif
                         </ul>
                     </li>
@@ -321,7 +365,7 @@
 
                 <!-- User Dropdown -->
                 <div class="dropdown">
-                    <button class="btn btn-dark border border-secondary border-opacity-50 dropdown-toggle d-flex align-items-center gap-1 gap-sm-2 py-1 px-1.5 px-sm-2.5 rounded-pill" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <button class="btn btn-dark border border-secondary border-opacity-50 dropdown-toggle user-dropdown-btn d-flex align-items-center gap-1 gap-md-2 py-1 px-1 px-md-2 rounded-pill" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="user-avatar-circle bg-primary text-white fw-bold">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                         <span class="d-none d-md-inline text-white small fw-semibold text-start">
                             {{ Auth::user()->name }}
@@ -472,16 +516,25 @@
             <!-- Purchases -->
             @if(auth()->user()->hasAnyPermission(['purchases', 'returns']))
             <li class="sidebar-dropdown">
-                <a href="#" aria-expanded="{{ request()->routeIs('admin.purchases*') || request()->routeIs('admin.returns.purchases*') ? 'true' : 'false' }}">
+                <a href="#" aria-expanded="{{ request()->routeIs('admin.purchases*') || request()->routeIs('admin.bilties*') || request()->routeIs('admin.grn*') || request()->routeIs('admin.returns.purchases*') ? 'true' : 'false' }}">
                     <i class="bi bi-cart-plus-fill"></i> Purchases <i class="bi bi-chevron-right menu-arrow"></i>
                 </a>
-                <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.purchases*') || request()->routeIs('admin.returns.purchases*') ? 'block' : 'none' }}">
+                <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.purchases*') || request()->routeIs('admin.bilties*') || request()->routeIs('admin.grn*') || request()->routeIs('admin.returns.purchases*') ? 'block' : 'none' }}">
                     @if(auth()->user()->hasPermission('purchases'))
                     <li class="{{ request()->routeIs('admin.purchases.create') ? 'active' : '' }}">
                         <a href="{{ route('admin.purchases.create') }}"><i class="bi bi-plus-circle-fill"></i> New Purchase Bill</a>
                     </li>
                     <li class="{{ request()->routeIs('admin.purchases.index') ? 'active' : '' }}">
                         <a href="{{ route('admin.purchases.index') }}"><i class="bi bi-clipboard-data-fill"></i> All Purchases List</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.bilties*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.bilties.index') }}"><i class="bi bi-truck"></i> Bilty / Dispatch</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.grn*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.grn.index') }}"><i class="bi bi-box-arrow-in-down"></i> Goods Receiving (GRN)</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.reports.purchase-transit') ? 'active' : '' }}">
+                        <a href="{{ route('admin.reports.purchase-transit') }}"><i class="bi bi-graph-up-arrow"></i> In-Transit Stock</a>
                     </li>
                     @endif
                     @if(auth()->user()->hasPermission('returns'))
@@ -591,6 +644,9 @@
                     <li class="{{ request()->routeIs('admin.settings*') ? 'active' : '' }}">
                         <a href="{{ route('admin.settings.index') }}"><i class="bi bi-gear-fill"></i> Shop Settings</a>
                     </li>
+                    <li class="{{ request()->routeIs('admin.ai.manage*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.ai.manage') }}"><i class="bi bi-stars"></i> AI Permissions</a>
+                    </li>
                     @endif
                 </ul>
             </li>
@@ -635,6 +691,11 @@
         </div>
     </main>
 
+@if(app(\App\Services\AiPermissionService::class)->canUseAssistant(auth()->user()))
+@include('admin.partials.ai-chat-widget')
+@endif
+
+<script src="{{ asset('js/responsive-premium.js') }}?v={{ filemtime(public_path('js/responsive-premium.js')) }}"></script>
 @stack('scripts')
 </body>
 </html>

@@ -27,12 +27,15 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Product</label>
-                            <select name="product_id" class="form-select" required>
+                            <select name="product_id" id="returnProductSelect" class="form-select" required>
                                 <option value="">Select Product</option>
-                                @foreach(\App\Models\Product::all() as $p)
-                                <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->barcode }})</option>
+                                @foreach(\App\Models\Product::with('activeVariants')->orderBy('name')->get() as $p)
+                                <option value="{{ $p->id }}"
+                                        data-product-type="{{ $p->product_type ?? 'normal' }}"
+                                        data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'quantity' => (float) $v->quantity])->values()->toJson() }}">{{ $p->name }} ({{ $p->barcode }})</option>
                                 @endforeach
                             </select>
+                            <select name="variant_id" id="returnVariantSelect" class="form-select mt-2" style="display:none;"></select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Quantity</label>
@@ -57,6 +60,29 @@
                         </div>
                         <button type="submit" class="btn btn-warning">Process Return</button>
                     </form>
+                    <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        var p = document.getElementById('returnProductSelect');
+                        var v = document.getElementById('returnVariantSelect');
+                        if (!p || !v) return;
+                        p.addEventListener('change', function() {
+                            var opt = this.options[this.selectedIndex];
+                            var variants = [];
+                            if (opt && opt.value && opt.dataset.variants) {
+                                try { variants = JSON.parse(opt.dataset.variants) || []; } catch (e) { variants = []; }
+                            }
+                            if (opt && opt.value && opt.dataset.productType === 'volume') {
+                                v.innerHTML = '<option value="">Select Volume</option>' + variants.map(function(x) {
+                                    return '<option value="' + x.id + '">' + x.name + ' (Stock: ' + x.quantity + ')</option>';
+                                }).join('');
+                                v.style.display = '';
+                            } else {
+                                v.innerHTML = '';
+                                v.style.display = 'none';
+                            }
+                        });
+                    });
+                    </script>
                 </div>
             </div>
         </div>
@@ -70,7 +96,7 @@
                             @foreach($returns as $r)
                             <tr>
                                 <td>{{ $r->return_date }}</td>
-                                <td>{{ $r->product->name ?? 'Deleted' }}</td>
+                                <td>{{ $r->product->name ?? 'Deleted' }}@if($r->variant) <small class="badge bg-primary bg-opacity-10 text-primary border">{{ $r->variant->name }}</small>@endif</td>
                                 <td>{{ $r->quantity }}</td>
                                 <td>{{ number_format($r->refund_amount, 2) }}</td>
                                 <td>{{ $r->reason ?? '-' }}</td>

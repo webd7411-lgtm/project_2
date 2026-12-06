@@ -16,13 +16,26 @@
             <div class="row">
                 <div class="col-md-6">
                     <table class="table table-sm">
+                        <tr><th>Product Type</th>
+                            <td>
+                                @if($product->isSet())
+                                    <span class="badge bg-info text-dark">Set / Bundle</span>
+                                @elseif($product->isVolume())
+                                    <span class="badge bg-primary">Volume-Based</span>
+                                @else
+                                    <span class="badge bg-secondary">Normal</span>
+                                @endif
+                            </td>
+                        </tr>
                         <tr><th>Barcode</th><td><code>{{ $product->barcode }}</code></td></tr>
                         <tr><th>Category</th><td>{{ $product->category->name ?? '-' }}</td></tr>
                         <tr><th>Brand</th><td>{{ $product->brand->name ?? '-' }}</td></tr>
                         <tr><th>Size / Color</th><td>{{ $product->size ?? '-' }} / {{ $product->color ?? '-' }}</td></tr>
                         <tr><th>Fabric</th><td>{{ $product->fabric ?? '-' }}</td></tr>
                         <tr><th>Base Unit</th><td><span class="badge bg-secondary">{{ $product->unit ?? 'pc' }}</span></td></tr>
-                        @if($product->hasSubUnit())
+                        @if($product->isSet())
+                        <tr><th>Pieces per Set</th><td><strong>1 {{ $product->sub_unit ?: 'Set' }}</strong> = {{ $product->conversion_factor + 0 }} {{ $product->unit ?? 'pc' }}</td></tr>
+                        @elseif($product->hasSubUnit())
                         <tr><th>Packaging (Sub-Unit)</th><td><strong>1 {{ $product->sub_unit }}</strong> = {{ $product->conversion_factor + 0 }} {{ $product->unit ?? 'pc' }}</td></tr>
                         <tr><th>Sub-Unit Rate (Set/Carton)</th><td>Rs. {{ number_format($product->sub_unit_price, 2) }} <small class="text-muted">(Cost: Rs. {{ number_format($product->sub_unit_purchase_price, 2) }})</small></td></tr>
                         @endif
@@ -40,7 +53,9 @@
                                 @else
                                     <span class="badge bg-success fs-6">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
                                 @endif
-                                @if($product->hasSubUnit())
+                                @if($product->isSet() && $product->conversion_factor > 1)
+                                    <div class="mt-1 small text-muted"><strong>Sets + Loose:</strong> {{ $product->stockDisplay() }}</div>
+                                @elseif($product->hasSubUnit())
                                     <div class="mt-1 small text-muted"><strong>Stock Breakdown:</strong> {{ $product->stock_summary }}</div>
                                 @endif
                             </td>
@@ -51,6 +66,28 @@
                     </table>
                 </div>
             </div>
+
+            @if($product->isVolume())
+            <h6 class="mt-4"><i class="bi bi-collection me-1"></i> Volume-wise Stock</h6>
+            <table class="table table-sm table-hover">
+                <thead><tr><th>Volume</th><th>SKU / Barcode</th><th class="text-end">Purchase</th><th class="text-end">Selling</th><th class="text-end">Available Stock</th></tr></thead>
+                <tbody>
+                    @foreach($product->variants as $variant)
+                    <tr>
+                        <td class="fw-semibold">{{ $variant->name }}</td>
+                        <td>{{ $variant->sku ?: $variant->barcode ?: '-' }}</td>
+                        <td class="text-end">Rs. {{ number_format($variant->purchase_price, 2) }}</td>
+                        <td class="text-end">Rs. {{ number_format($variant->selling_price, 2) }}</td>
+                        <td class="text-end">
+                            <span class="badge {{ $variant->quantity <= $variant->min_stock_alert ? 'bg-danger' : 'bg-success' }}">
+                                {{ $variant->quantity + 0 }} {{ $product->unit ?? 'pc' }}
+                            </span>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @endif
 
             @if($product->warehouseStock->count() > 0)
             <h6 class="mt-4">Warehouse Stock Breakdown</h6>
@@ -70,19 +107,24 @@
             @if($product->stockAdjustments->count() > 0)
             <h6 class="mt-4">Stock History</h6>
             <table class="table table-sm table-hover">
-                <thead><tr><th>Date</th><th>Warehouse</th><th>Type</th><th>Change</th><th>Reason</th></tr></thead>
+                <thead><tr><th>Date</th><th>Type</th><th>Volume</th><th>Reference</th><th>Previous</th><th>Change</th><th>New</th><th>Unit</th><th>Warehouse</th><th>Reason</th></tr></thead>
                 <tbody>
                     @foreach($product->stockAdjustments as $adj)
                     <tr>
                         <td>{{ $adj->created_at->format('d M Y h:i A') }}</td>
-                        <td>{{ $adj->warehouse->name ?? 'N/A' }}</td>
-                        <td><span class="badge bg-{{ $adj->type == 'Sale' ? 'danger' : ($adj->type == 'Purchase' ? 'success' : 'info') }}">{{ $adj->type }}</span></td>
+                        <td><span class="badge bg-{{ in_array($adj->type, ['Sale','Sale Return','Purchase Return']) ? 'danger' : (in_array($adj->type, ['Purchase','Initial Stock']) ? 'success' : 'info') }}">{{ $adj->type }}</span></td>
+                        <td>{{ $adj->variant->name ?? '-' }}</td>
+                        <td>{{ $adj->reference_number ?? '-' }}</td>
+                        <td>{{ $adj->previous_stock !== null ? $adj->previous_stock + 0 : '-' }}</td>
                         <td>
                             <span class="text-{{ $adj->quantity_change > 0 ? 'success' : 'danger' }}">
-                                {{ $adj->quantity_change > 0 ? '+' : '' }}{{ $adj->quantity_change }}
+                                {{ $adj->quantity_change > 0 ? '+' : '' }}{{ $adj->quantity_change + 0 }}
                             </span>
                         </td>
-                        <td>{{ $adj->reason ?? '-' }}</td>
+                        <td>{{ $adj->new_stock !== null ? $adj->new_stock + 0 : '-' }}</td>
+                        <td>{{ $adj->unit ?: ($product->unit ?? 'pc') }}</td>
+                        <td>{{ $adj->warehouse->name ?? 'N/A' }}</td>
+                        <td class="small">{{ $adj->reason ?? '-' }}</td>
                     </tr>
                     @endforeach
                 </tbody>

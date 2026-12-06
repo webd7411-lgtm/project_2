@@ -15,7 +15,7 @@
         <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2.5">
             <h5 class="mb-0 text-white"><i class="bi bi-pencil-square text-warning me-2"></i>Edit Sale (Invoice #{{ $sale->invoice_number }})</h5>
             <div class="d-flex gap-2">
-                <a href="{{ route('admin.sales.invoice', $sale->id) }}" class="btn btn-warning btn-sm fw-semibold" target="_blank">
+                <a href="{{ route('admin.sales.invoice', $sale->id) }}" class="btn btn-warning btn-sm fw-semibold" data-print-inline="true">
                     <i class="bi bi-printer me-1"></i> Print Invoice
                 </a>
                 <a href="{{ route('admin.sales.show', $sale->id) }}" class="btn btn-light btn-sm fw-semibold">
@@ -91,13 +91,16 @@
                                                     data-base-unit="{{ $p->unit ?: 'pc' }}"
                                                     data-sub-unit="{{ $p->sub_unit ?: '' }}"
                                                     data-factor="{{ (float)($p->conversion_factor ?: 1) }}"
-                                                    data-base-price="{{ (float)$p->sale_price }}"
-                                                    data-sub-price="{{ (float)($p->sub_unit_sale_price ?: ($p->sale_price * ($p->conversion_factor ?: 1))) }}"
+                                                    data-base-price="{{ (float)$p->selling_price }}"
+                                                    data-sub-price="{{ (float)($p->sub_unit_price ?: ($p->selling_price * ($p->conversion_factor ?: 1))) }}"
+                                                    data-product-type="{{ $p->product_type ?? 'normal' }}"
+                                                    data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'selling_price' => (float) $v->selling_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-stock="{{ (float)$p->quantity }}">
                                                 {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <select name="items[{{ $idx }}][variant_id]" class="form-select form-select-sm variant-select mt-1" data-selected-variant="{{ $sItem->variant_id }}" style="{{ $sItem->variant_id ? '' : 'display:none;' }}"></select>
                                 </div>
                                 <div class="col-md-2">
                                     <label class="form-label small mb-1 fw-bold">Unit <span class="text-danger">*</span></label>
@@ -136,13 +139,16 @@
                                                     data-base-unit="{{ $p->unit ?: 'pc' }}"
                                                     data-sub-unit="{{ $p->sub_unit ?: '' }}"
                                                     data-factor="{{ (float)($p->conversion_factor ?: 1) }}"
-                                                    data-base-price="{{ (float)$p->sale_price }}"
-                                                    data-sub-price="{{ (float)($p->sub_unit_sale_price ?: ($p->sale_price * ($p->conversion_factor ?: 1))) }}"
+                                                    data-base-price="{{ (float)$p->selling_price }}"
+                                                    data-sub-price="{{ (float)($p->sub_unit_price ?: ($p->selling_price * ($p->conversion_factor ?: 1))) }}"
+                                                    data-product-type="{{ $p->product_type ?? 'normal' }}"
+                                                    data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'selling_price' => (float) $v->selling_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-stock="{{ (float)$p->quantity }}">
                                                 {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <select name="items[0][variant_id]" class="form-select form-select-sm variant-select mt-1" style="display:none;"></select>
                                 </div>
                                 <div class="col-md-2">
                                     <label class="form-label small mb-1 fw-bold">Unit <span class="text-danger">*</span></label>
@@ -277,10 +283,37 @@
         }
     }
 
+    function updateVariantOptions(row, preselectedVariant) {
+        var productSelect = row.querySelector('.product-select');
+        var variantSelect = row.querySelector('.variant-select');
+        if (!variantSelect) return;
+
+        var opt = productSelect.options[productSelect.selectedIndex];
+        var variants = [];
+        if (opt && opt.value && opt.dataset.variants) {
+            try { variants = JSON.parse(opt.dataset.variants) || []; } catch (e) { variants = []; }
+        }
+
+        if (opt && opt.value && opt.dataset.productType === 'volume') {
+            var html = '<option value="">Select Volume</option>';
+            variants.forEach(function(v) {
+                var sel = (preselectedVariant && String(preselectedVariant) === String(v.id)) ? 'selected' : '';
+                html += `<option value="${v.id}" data-selling-price="${v.selling_price}" data-variant-stock="${v.quantity}" ${sel}>${v.name} (Stock: ${v.quantity})</option>`;
+            });
+            variantSelect.innerHTML = html;
+            variantSelect.style.display = '';
+        } else {
+            variantSelect.innerHTML = '';
+            variantSelect.style.display = 'none';
+        }
+    }
+
     function updateUnitOptions(row, preselectedUnit) {
         var productSelect = row.querySelector('.product-select');
         var unitSelect = row.querySelector('.unit-select');
         var opt = productSelect.options[productSelect.selectedIndex];
+
+        updateVariantOptions(row);
 
         unitSelect.innerHTML = '';
         if (!opt || !opt.value) {
@@ -291,13 +324,14 @@
         var baseUnit = opt.dataset.baseUnit || 'pc';
         var subUnit = opt.dataset.subUnit || '';
         var factor = parseFloat(opt.dataset.factor) || 1;
+        var isVolume = opt.dataset.productType === 'volume';
 
         var baseOpt = document.createElement('option');
         baseOpt.value = baseUnit;
         baseOpt.textContent = baseUnit.toUpperCase() + ' (Base)';
         unitSelect.appendChild(baseOpt);
 
-        if (subUnit && subUnit.toLowerCase() !== baseUnit.toLowerCase()) {
+        if (!isVolume && subUnit && subUnit.toLowerCase() !== baseUnit.toLowerCase()) {
             var subOpt = document.createElement('option');
             subOpt.value = subUnit;
             subOpt.textContent = subUnit.toUpperCase() + ' (' + factor + ' ' + baseUnit + ')';
@@ -358,6 +392,20 @@
             calculateTotal();
         });
 
+        var variantSelectEl = row.querySelector('.variant-select');
+        if (variantSelectEl) {
+            variantSelectEl.addEventListener('change', function() {
+                var chosen = this.options[this.selectedIndex];
+                if (chosen && chosen.value) {
+                    var price = parseFloat(chosen.getAttribute('data-selling-price')) || 0;
+                    if (price > 0) priceInput.value = price.toFixed(2);
+                    var stock = chosen.getAttribute('data-variant-stock');
+                    row.querySelector('.stock-preview').innerHTML = '<span class="badge bg-info text-dark"><i class="bi bi-box-seam me-1"></i> ' + chosen.textContent + '</span>';
+                }
+                calculateTotal();
+            });
+        }
+
         unitSelect.addEventListener('change', function() {
             var opt = productSelect.options[productSelect.selectedIndex];
             if (opt && opt.value) {
@@ -411,8 +459,11 @@
     var existingRows = itemsContainer.querySelectorAll('.sale-item-row');
     existingRows.forEach(function(row) {
         var unitSelect = row.querySelector('.unit-select');
+        var variantSelect = row.querySelector('.variant-select');
         var preselected = unitSelect ? (unitSelect.dataset.selected || unitSelect.value) : '';
+        var preselectedVariant = variantSelect ? variantSelect.dataset.selectedVariant : null;
         updateUnitOptions(row, preselected);
+        if (variantSelect) updateVariantOptions(row, preselectedVariant);
         updateRowPreview(row);
         bindRowEvents(row);
     });
@@ -431,6 +482,13 @@
 
         select.name = 'items[' + itemIndex + '][product_id]';
         select.selectedIndex = 0;
+        var variantSelect = newRow.querySelector('.variant-select');
+        if (variantSelect) {
+            variantSelect.name = 'items[' + itemIndex + '][variant_id]';
+            variantSelect.removeAttribute('data-selected-variant');
+            variantSelect.innerHTML = '';
+            variantSelect.style.display = 'none';
+        }
         unitSelect.name = 'items[' + itemIndex + '][unit]';
         unitSelect.removeAttribute('data-selected');
         unitSelect.innerHTML = '<option value="pc">Piece (pc)</option>';

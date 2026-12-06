@@ -47,7 +47,7 @@ class PurchaseController extends Controller
             $status = $paidAmount >= $totalCost ? 'Paid' : ($paidAmount > 0 ? 'Partial' : 'Due');
 
             $purchase = Purchase::create([
-                'purchase_number' => 'PUR-' . strtoupper(Str::random(8)),
+                'purchase_number' => \App\Services\CodeGenerator::next('purchases', 'purchase_number', 'PUR'),
                 'supplier_id'     => $data['supplier_id'],
                 'purchase_date'   => $data['purchase_date'],
                 'total_cost'      => $totalCost,

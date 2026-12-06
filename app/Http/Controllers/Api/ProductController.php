@@ -72,7 +72,7 @@ class ProductController extends Controller
 
         // Auto-generate barcode if empty
         if (empty($data['barcode'])) {
-            $data['barcode'] = 'ACP-' . strtoupper(Str::random(8));
+            $data['barcode'] = \App\Services\CodeGenerator::next('products', 'barcode', 'ACP');
         }
 
         $product = Product::create($data);

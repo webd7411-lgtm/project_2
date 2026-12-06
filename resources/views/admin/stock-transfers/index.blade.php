@@ -97,24 +97,38 @@
                         </div>
                     </div>
 
-                    <div class="mb-2.5">
-                        <label class="form-label small fw-bold mb-1">Select Product <span class="text-danger">*</span></label>
-                        <select name="product_id" id="transfer_product_id" class="form-select form-select-sm" required onchange="updateTransferUnit(this)">
-                            <option value="">Select Product</option>
-                            @foreach($products as $p)
-                                <option value="{{ $p->id }}" data-unit="{{ $p->unit ?? 'pc' }}" data-stock="{{ (float)$p->quantity }}">
-                                    {{ $p->name }} ({{ $p->barcode }}) - [Shop: {{ $p->shop_stock + 0 }} | Godam: {{ $p->godown_stock + 0 }}]
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
                     <div class="mb-2">
-                        <label class="form-label small fw-bold mb-1">Transfer Quantity <span class="text-danger">*</span></label>
-                        <div class="input-group input-group-sm">
-                            <input type="number" step="0.01" min="0.01" name="quantity" id="transfer_qty" class="form-control" placeholder="Quantity to transfer" required>
-                            <span class="input-group-text bg-light" id="transfer_unit_label">pc</span>
+                        <label class="form-label small fw-bold mb-1">Products (Ek se zyada product select kar sakte hain) <span class="text-danger">*</span></label>
+                        <div id="transferItemsContainer">
+                            <div class="transfer-item-row mb-2">
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-7">
+                                        <label class="form-label small mb-1">Select Product</label>
+                                        <select name="product_id[]" class="form-select form-select-sm transfer-product-select" required>
+                                            <option value="">Select Product</option>
+                                            @foreach($products as $p)
+                                                <option value="{{ $p->id }}" data-unit="{{ $p->unit ?? 'pc' }}" data-stock="{{ (float)$p->quantity }}">
+                                                    {{ $p->name }} ({{ $p->barcode }}) - [Shop: {{ $p->shop_stock + 0 }} | Godam: {{ $p->godown_stock + 0 }}]
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label small mb-1">Quantity</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" step="0.01" min="0.01" name="quantity[]" class="form-control transfer-qty" placeholder="Qty" required>
+                                            <span class="input-group-text bg-light transfer-unit-label">pc</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-1">
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-transfer-item d-none" title="Remove product"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
+                        <button type="button" class="btn btn-sm btn-success mt-1" id="addTransferItem">
+                            <i class="bi bi-plus-circle me-1"></i> Add Another Product
+                        </button>
                     </div>
                 </div>
                 <div class="modal-footer py-2 px-3 bg-light">
@@ -129,12 +143,48 @@
 
 @push('scripts')
 <script>
-function updateTransferUnit(select) {
-    var opt = select.options[select.selectedIndex];
-    if (opt && opt.value) {
-        var unit = opt.getAttribute('data-unit') || 'pc';
-        document.getElementById('transfer_unit_label').textContent = unit;
+(function () {
+    var container = document.getElementById('transferItemsContainer');
+    var addBtn = document.getElementById('addTransferItem');
+
+    function updateRowUnit(row) {
+        var select = row.querySelector('.transfer-product-select');
+        var opt = select.options[select.selectedIndex];
+        var unit = (opt && opt.value) ? (opt.getAttribute('data-unit') || 'pc') : 'pc';
+        row.querySelector('.transfer-unit-label').textContent = unit;
     }
-}
+
+    function updateRemoveButtons() {
+        var rowCount = container.querySelectorAll('.transfer-item-row').length;
+        container.querySelectorAll('.remove-transfer-item').forEach(function (btn) {
+            btn.classList.toggle('d-none', rowCount <= 1);
+        });
+    }
+
+    function attachEvents(row) {
+        row.querySelector('.transfer-product-select').addEventListener('change', function () {
+            updateRowUnit(row);
+        });
+        row.querySelector('.remove-transfer-item').addEventListener('click', function () {
+            if (container.querySelectorAll('.transfer-item-row').length > 1) {
+                row.remove();
+                updateRemoveButtons();
+            }
+        });
+        updateRowUnit(row);
+    }
+
+    addBtn.addEventListener('click', function () {
+        var row = container.querySelector('.transfer-item-row').cloneNode(true);
+        row.querySelector('.transfer-product-select').selectedIndex = 0;
+        row.querySelector('.transfer-qty').value = '';
+        container.appendChild(row);
+        attachEvents(row);
+        updateRemoveButtons();
+    });
+
+    container.querySelectorAll('.transfer-item-row').forEach(attachEvents);
+    updateRemoveButtons();
+})();
 </script>
 @endpush

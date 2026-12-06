@@ -11,10 +11,14 @@ class Purchase extends Model
 
     protected $fillable = [
         'purchase_number',
+        'supplier_invoice_no',
         'supplier_id',
         'warehouse_id',
         'purchase_date',
+        'status',
+        'dispatched_at',
         'total_cost',
+        'discount',
         'paid_amount',
         'account_id',
         'payment_status',
@@ -27,6 +31,8 @@ class Purchase extends Model
     protected $casts = [
         'is_cancelled' => 'boolean',
         'cancelled_at' => 'datetime',
+        'dispatched_at' => 'datetime',
+        'discount' => 'decimal:2',
     ];
 
     public function cancelledBy()
@@ -52,5 +58,48 @@ class Purchase extends Model
     public function items()
     {
         return $this->hasMany(PurchaseItem::class);
+    }
+
+    public function bilties()
+    {
+        return $this->belongsToMany(Bilty::class, 'bilty_purchase')->withTimestamps();
+    }
+
+    public function receipts()
+    {
+        return $this->hasMany(GoodsReceipt::class);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        if ($this->is_cancelled) {
+            return 'Cancelled';
+        }
+
+        return \App\Services\PurchaseTransitService::label($this->status);
+    }
+
+    public function getStatusColorAttribute(): string
+    {
+        if ($this->is_cancelled) {
+            return 'danger';
+        }
+
+        return \App\Services\PurchaseTransitService::color($this->status);
+    }
+
+    public function getOrderedQuantityAttribute(): float
+    {
+        return (float) $this->items->sum('quantity');
+    }
+
+    public function getReceivedQuantityAttribute(): float
+    {
+        return (float) $this->items->sum('received_quantity');
+    }
+
+    public function getPendingQuantityAttribute(): float
+    {
+        return (float) $this->items->sum('pending_quantity');
     }
 }

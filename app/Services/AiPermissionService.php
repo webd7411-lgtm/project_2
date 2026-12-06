@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\User;
+
+class AiPermissionService
+{
+    public const SETTING_KEY = 'ai_assistant_permissions';
+
+    /**
+     * All controllable read scopes for the AI's live business snapshot.
+     */
+    public static function readScopes(): array
+    {
+        return [
+            'sales' => [
+                'label'       => 'Sales Summary & Top Products',
+                'description' => 'Today, yesterday, and monthly sales totals, paid/udhaar breakdown, and top selling items.',
+                'icon'        => 'bi-cart-check-fill',
+                'default'     => true,
+            ],
+            'purchases' => [
+                'label'       => 'Purchases Summary',
+                'description' => 'Today and monthly purchase totals and vendor purchase history.',
+                'icon'        => 'bi-bag-fill',
+                'default'     => true,
+            ],
+            'expenses' => [
+                'label'       => 'Expenses Summary',
+                'description' => 'Today and monthly shop expenses.',
+                'icon'        => 'bi-receipt',
+                'default'     => true,
+            ],
+            'customers' => [
+                'label'       => 'Customer Udhaar & Ledgers',
+                'description' => 'Total receivables, top customer dues, and individual customer ledger lookups.',
+                'icon'        => 'bi-people-fill',
+                'default'     => true,
+            ],
+            'suppliers' => [
+                'label'       => 'Vendor Payables & Ledgers',
+                'description' => 'Total payables, top vendor balances, and individual vendor ledger lookups.',
+                'icon'        => 'bi-truck',
+                'default'     => true,
+            ],
+            'accounts' => [
+                'label'       => 'Cash & Bank Account Balances',
+                'description' => 'Individual cash/bank account balances and total cash+bank.',
+                'icon'        => 'bi-bank2',
+                'default'     => true,
+            ],
+            'stock' => [
+                'label'       => 'Inventory & Low Stock Alerts',
+                'description' => 'Out-of-stock counts, low-stock items, and product stock quantities.',
+                'icon'        => 'bi-boxes',
+                'default'     => true,
+            ],
+            'product_cost' => [
+                'label'       => 'Product Purchase / Cost Prices',
+                'description' => 'Allow AI to see product purchase/cost price (off = only selling price & stock shown).',
+                'icon'        => 'bi-currency-dollar',
+                'default'     => true,
+            ],
+        ];
+    }
+
+    /**
+     * All controllable AI actions (must match keys in AiActionService::definitions()).
+     */
+    public static function actionDefinitions(): array
+    {
+        return [
+            'customer_payment' => [
+                'label'       => 'Receive Customer Payment (Payment In)',
+                'description' => 'Propose recording money received from a customer against their udhaar.',
+                'icon'        => 'bi-cash-coin',
+                'has_limit'   => true,
+                'default'     => true,
+            ],
+            'add_expense' => [
+                'label'       => 'Add Shop Expense',
+                'description' => 'Propose recording a shop expense and deducting it from a cash/bank account.',
+                'icon'        => 'bi-wallet2',
+                'has_limit'   => true,
+                'default'     => true,
+            ],
+            'stock_adjustment' => [
+                'label'       => 'Stock Adjustment (Add / Subtract / Set)',
+                'description' => 'Propose changing simple product stock quantities.',
+                'icon'        => 'bi-sliders',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'print_slip' => [
+                'label'       => 'Print Slip / Voucher / Invoice Link',
+                'description' => 'Generate printable receipt or payment voucher links.',
+                'icon'        => 'bi-printer-fill',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+        ];
+    }
+
+    /**
+     * Default configuration when nothing has been saved yet.
+     */
+    public static function defaults(): array
+    {
+        $read = [];
+        foreach (self::readScopes() as $key => $meta) {
+            $read[$key] = $meta['default'];
+        }
+
+        $actions = [];
+        foreach (self::actionDefinitions() as $key => $meta) {
+            $actions[$key] = [
+                'enabled'    => $meta['default'],
+                'max_amount' => null,
+                'roles'      => [], // empty = all roles allowed (subject to user's own permissions)
+            ];
+        }
+
+        return [
+            'enabled'       => true,
+            'allowed_roles' => [], // empty = all authenticated admin-panel users
+            'read'          => $read,
+            'actions'       => $actions,
+        ];
+    }
+
+    /**
+     * Load merged AI permission settings from database.
+     */
+    public function config(): array
+    {
+        $defaults = self::defaults();
+        $raw = Setting::getValue(self::SETTING_KEY);
+
+        if (! $raw) {
+            return $defaults;
+        }
+
+        $saved = is_array($raw) ? $raw : json_decode((string) $raw, true);
+        if (! is_array($saved)) {
+            return $defaults;
+        }
+
+        $config = $defaults;
+        if (array_key_exists('enabled', $saved)) {
+            $config['enabled'] = (bool) $saved['enabled'];
+        }
+        if (isset($saved['allowed_roles']) && is_array($saved['allowed_roles'])) {
+            $config['allowed_roles'] = array_values(array_map('intval', $saved['allowed_roles']));
+        }
+        if (isset($saved['read']) && is_array($saved['read'])) {
+            foreach ($config['read'] as $key => $val) {
+                if (array_key_exists($key, $saved['read'])) {
+                    $config['read'][$key] = (bool) $saved['read'][$key];
+                }
+            }
+        }
+        if (isset($saved['actions']) && is_array($saved['actions'])) {
+            foreach ($config['actions'] as $key => $val) {
+                if (isset($saved['actions'][$key]) && is_array($saved['actions'][$key])) {
+                    $entry = $saved['actions'][$key];
+                    $config['actions'][$key]['enabled'] = array_key_exists('enabled', $entry)
+                        ? (bool) $entry['enabled']
+                        : $val['enabled'];
+                    $config['actions'][$key]['max_amount'] = isset($entry['max_amount']) && $entry['max_amount'] !== '' && $entry['max_amount'] !== null
+                        ? (float) $entry['max_amount']
+                        : null;
+                    $config['actions'][$key]['roles'] = isset($entry['roles']) && is_array($entry['roles'])
+                        ? array_values(array_map('intval', $entry['roles']))
+                        : [];
+                }
+            }
+        }
+
+        return $config;
+    }
+
+    /**
+     * Persist AI permission settings.
+     */
+    public function save(array $config): void
+    {
+        Setting::setValue(self::SETTING_KEY, json_encode($config));
+    }
+
+    /**
+     * Check if AI assistant is enabled globally and accessible to this user.
+     */
+    public function canUseAssistant(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $config = $this->config();
+        if (! $config['enabled']) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        $allowedRoles = $config['allowed_roles'] ?? [];
+        if (empty($allowedRoles)) {
+            return true;
+        }
+
+        return $user->role_id && in_array((int) $user->role_id, $allowedRoles, true);
+    }
+
+    /**
+     * Check if AI is allowed to read a specific business context scope.
+     */
+    public function canRead(string $scope): bool
+    {
+        $config = $this->config();
+
+        return (bool) ($config['read'][$scope] ?? false);
+    }
+
+    /**
+     * Check if a specific AI action is enabled for this user.
+     */
+    public function canRunAction(User $user, string $action): bool
+    {
+        if (! $this->canUseAssistant($user)) {
+            return false;
+        }
+
+        $config = $this->config();
+        $actionCfg = $config['actions'][$action] ?? null;
+
+        if (! $actionCfg || empty($actionCfg['enabled'])) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        $roles = $actionCfg['roles'] ?? [];
+        if (! empty($roles)) {
+            if (! $user->role_id || ! in_array((int) $user->role_id, $roles, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Optional maximum monetary limit configured for an action.
+     */
+    public function actionMaxAmount(string $action): ?float
+    {
+        $config = $this->config();
+        $limit = $config['actions'][$action]['max_amount'] ?? null;
+
+        return $limit !== null && $limit > 0 ? (float) $limit : null;
+    }
+
+    /**
+     * All roles available for selection in the UI.
+     */
+    public static function availableRoles()
+    {
+        return Role::orderBy('name')->get(['id', 'name', 'slug']);
+    }
+}

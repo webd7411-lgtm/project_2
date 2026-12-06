@@ -13,7 +13,7 @@
                         <small class="text-muted">Update supplier payment or direct expense record</small>
                     </div>
                     <div class="d-flex gap-2">
-                        <a href="{{ route('admin.finance.voucher', $transaction->id) }}" class="btn btn-outline-dark btn-sm" target="_blank">
+                        <a href="{{ route('admin.finance.voucher', $transaction->id) }}" class="btn btn-outline-dark btn-sm" data-print-inline="true">
                             <i class="bi bi-printer"></i> Voucher
                         </a>
                         <a href="{{ route('admin.finance.payment-out.index') }}" class="btn btn-outline-secondary btn-sm">

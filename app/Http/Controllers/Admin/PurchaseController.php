@@ -13,7 +13,10 @@ use App\Models\Account;
 use App\Models\FinanceTransaction;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Models\ProductVariant;
 use App\Models\Setting;
+use App\Services\InventoryService;
+use App\Services\PurchaseTransitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -21,8 +24,14 @@ use Illuminate\Support\Facades\Hash;
 
 class PurchaseController extends Controller
 {
-    public function __construct()
+    protected InventoryService $inventory;
+    protected PurchaseTransitService $transit;
+
+    public function __construct(InventoryService $inventory, PurchaseTransitService $transit)
     {
+        $this->inventory = $inventory;
+        $this->transit = $transit;
+
         $this->middleware('permission:purchases.view')->only(['index', 'show']);
         $this->middleware('permission:purchases.create')->only(['create', 'store']);
         $this->middleware('permission:purchases.edit')->only(['edit', 'update']);
@@ -30,20 +39,20 @@ class PurchaseController extends Controller
     }
     public function index()
     {
-        $purchases = Purchase::with(['supplier', 'items.product'])->latest()->get();
+        $purchases = Purchase::with(['supplier', 'warehouse', 'items.product', 'items.variant', 'bilties'])->latest()->get();
         return view('purchases.index', compact('purchases'));
     }
 
     public function create()
     {
         $suppliers = Supplier::all();
-        $products = Product::all();
+        $products = Product::with('activeVariants')->orderBy('name')->get();
         $warehouses = Warehouse::where('status', true)->get();
         $accounts = Account::where('is_active', true)->get();
         if ($accounts->isEmpty()) {
             $accounts = Account::all();
         }
-        $purchaseNumber = 'PUR-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5));
+        $purchaseNumber = \App\Services\CodeGenerator::next('purchases', 'purchase_number', 'PUR');
         return view('purchases.create', compact('suppliers', 'products', 'warehouses', 'accounts', 'purchaseNumber'));
     }
 
@@ -55,11 +64,14 @@ class PurchaseController extends Controller
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'account_id' => 'nullable|exists:accounts,id',
             'purchase_date' => 'required|date',
+            'supplier_invoice_no' => 'nullable|string|max:100',
+            'discount' => 'nullable|numeric|min:0',
             'total_cost' => 'required|numeric|min:0',
             'paid_amount' => 'nullable|numeric|min:0',
             'payment_status' => 'required|string|in:Paid,Partial,Due',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
+            'items.*.variant_id' => 'nullable|exists:product_variants,id',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
             'items.*.cost_price' => 'required|numeric|min:0',
@@ -72,45 +84,27 @@ class PurchaseController extends Controller
                 $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
             }
 
-            $purchaseData = $request->only(['purchase_number', 'supplier_id', 'warehouse_id', 'purchase_date', 'total_cost', 'paid_amount', 'payment_status']);
+            $purchaseData = $request->only(['purchase_number', 'supplier_invoice_no', 'supplier_id', 'warehouse_id', 'purchase_date', 'total_cost', 'discount', 'paid_amount', 'payment_status']);
             $purchaseData['account_id'] = $account ? $account->id : null;
+            // Goods are booked immediately but stock only moves when a GRN is received.
+            $purchaseData['status'] = PurchaseTransitService::STATUS_AWAITING_DISPATCH;
             $purchase = Purchase::create($purchaseData);
 
             foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                $unit = $item['unit'] ?? ($product->unit ?: 'pc');
-                $unitQty = (float) $item['quantity'];
-
-                $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
-                $baseQtyAdded = $isSubUnit ? ($unitQty * (float)$product->conversion_factor) : $unitQty;
+                [$product, $variant, $unit, $unitQty, $baseQtyAdded, $isSubUnit] = $this->resolveLine($item);
 
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
-                    'product_id' => $item['product_id'],
+                    'product_id' => $product->id,
+                    'variant_id' => $variant?->id,
                     'quantity' => $baseQtyAdded,
                     'unit' => $unit,
                     'unit_quantity' => $unitQty,
                     'base_quantity' => $baseQtyAdded,
+                    'received_quantity' => 0,
                     'cost_price' => $item['cost_price'],
                 ]);
-
-                $product->increment('quantity', $baseQtyAdded);
-
-                // Update warehouse stock
-                if ($request->warehouse_id) {
-                    \App\Models\WarehouseStock::updateOrCreate(
-                        ['warehouse_id' => $request->warehouse_id, 'product_id' => $item['product_id']],
-                        ['quantity' => \DB::raw('quantity + ' . $baseQtyAdded)]
-                    );
-                }
-
-                StockAdjustment::create([
-                    'product_id' => $item['product_id'],
-                    'warehouse_id' => $request->warehouse_id,
-                    'type' => 'Purchase',
-                    'quantity_change' => $baseQtyAdded,
-                    'reason' => 'Purchase #' . $purchase->purchase_number . ($isSubUnit ? " ({$unitQty} {$unit} = {$baseQtyAdded} {$product->unit})" : ''),
-                ]);
+                // No stock movement here: goods are in transit until a GRN is saved.
             }
 
             // Deduct paid amount from software account and create Finance Transaction
@@ -144,13 +138,18 @@ class PurchaseController extends Controller
             }
         });
 
-        return redirect()->route('admin.purchases.index')->with('success', 'Purchase created successfully.');
+        return redirect()->route('admin.purchases.index')->with('success', 'Purchase recorded. Goods are awaiting dispatch / in transit until received through a GRN.');
     }
 
     public function show(Purchase $purchase)
     {
-        $purchase->load(['supplier', 'warehouse', 'account', 'items.product']);
-        return view('purchases.show', compact('purchase'));
+        $purchase->load([
+            'supplier', 'warehouse', 'account',
+            'items.product', 'items.variant',
+            'bilties', 'receipts.items.product', 'receipts.items.variant',
+        ]);
+        $totals = $this->transit->totals($purchase);
+        return view('purchases.show', compact('purchase', 'totals'));
     }
 
     public function edit(Purchase $purchase)
@@ -162,7 +161,7 @@ class PurchaseController extends Controller
         if ($accounts->isEmpty()) {
             $accounts = Account::all();
         }
-        $products = Product::orderBy('name')->get();
+        $products = Product::with('activeVariants')->orderBy('name')->get();
 
         return view('purchases.edit', compact('purchase', 'suppliers', 'warehouses', 'accounts', 'products'));
     }
@@ -171,35 +170,31 @@ class PurchaseController extends Controller
     {
         $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
+            'supplier_invoice_no' => 'nullable|string|max:100',
+            'discount' => 'nullable|numeric|min:0',
             'purchase_date' => 'required|date',
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'account_id' => 'nullable|exists:accounts,id',
             'total_cost' => 'required|numeric|min:0',
             'paid_amount' => 'required|numeric|min:0',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items' => 'nullable|array',
+            'items.*.product_id' => 'required_with:items|exists:products,id',
+            'items.*.variant_id' => 'nullable|exists:product_variants,id',
+            'items.*.quantity' => 'required_with:items|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
-            'items.*.cost_price' => 'required|numeric|min:0',
+            'items.*.cost_price' => 'required_with:items|numeric|min:0',
         ]);
 
         DB::transaction(function () use ($request, $purchase) {
-            // 1. REVERT PREVIOUS EFFECTS:
-            // a) Decrement previously added stock
-            foreach ($purchase->items as $oldItem) {
-                $oldProduct = Product::find($oldItem->product_id);
-                if ($oldProduct) {
-                    $oldProduct->decrement('quantity', $oldItem->quantity);
-                }
-                if ($purchase->warehouse_id) {
-                    \App\Models\WarehouseStock::where('warehouse_id', $purchase->warehouse_id)
-                        ->where('product_id', $oldItem->product_id)
-                        ->decrement('quantity', $oldItem->quantity);
-                }
+            // Stock was never added at purchase entry (goods are in transit), so an
+            // edit only touches the bill. Once goods are received the item lines are
+            // locked; quantities must be corrected through returns/GRN instead.
+            $hasReceipts = $purchase->receipts()->exists();
+            if ($hasReceipts) {
+                $request->merge(['items' => []]);
             }
-            StockAdjustment::where('reason', 'like', 'Purchase #' . $purchase->purchase_number . '%')->delete();
 
-            // b) Revert supplier balance due
+            // a) Revert supplier balance due
             $oldDue = (float)$purchase->total_cost - (float)$purchase->paid_amount;
             if ($oldDue > 0 && $purchase->supplier_id) {
                 $oldSupplier = Supplier::find($purchase->supplier_id);
@@ -217,7 +212,9 @@ class PurchaseController extends Controller
                 FinanceTransaction::where('reference_number', $purchase->purchase_number)->delete();
             }
 
-            $purchase->items()->delete();
+            if (!$hasReceipts) {
+                $purchase->items()->delete();
+            }
 
             // 2. APPLY NEW VALUES:
             $paid = (float)$request->paid_amount;
@@ -236,51 +233,35 @@ class PurchaseController extends Controller
             }
 
             $purchase->update([
+                'supplier_invoice_no' => $request->supplier_invoice_no,
                 'supplier_id' => $request->supplier_id,
                 'warehouse_id' => $request->warehouse_id,
                 'purchase_date' => $request->purchase_date,
                 'total_cost' => $totalCost,
+                'discount' => (float) ($request->discount ?? 0),
                 'paid_amount' => $paid,
                 'payment_status' => $paymentStatus,
                 'account_id' => $account ? $account->id : null,
             ]);
 
-            // Apply new items & increment stock
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                $unit = $item['unit'] ?? ($product->unit ?: 'pc');
-                $unitQty = (float) $item['quantity'];
-
-                $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
-                $baseQtyAdded = $isSubUnit ? ($unitQty * (float)$product->conversion_factor) : $unitQty;
+            // Apply new item lines (no stock movement until goods are received)
+            foreach ($request->items ?? [] as $item) {
+                [$product, $variant, $unit, $unitQty, $baseQtyAdded, $isSubUnit] = $this->resolveLine($item);
 
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
-                    'product_id' => $item['product_id'],
+                    'product_id' => $product->id,
+                    'variant_id' => $variant?->id,
                     'quantity' => $baseQtyAdded,
                     'unit' => $unit,
                     'unit_quantity' => $unitQty,
                     'base_quantity' => $baseQtyAdded,
+                    'received_quantity' => 0,
                     'cost_price' => $item['cost_price'],
                 ]);
-
-                $product->increment('quantity', $baseQtyAdded);
-
-                if ($request->warehouse_id) {
-                    \App\Models\WarehouseStock::updateOrCreate(
-                        ['warehouse_id' => $request->warehouse_id, 'product_id' => $item['product_id']],
-                        ['quantity' => DB::raw('quantity + ' . $baseQtyAdded)]
-                    );
-                }
-
-                StockAdjustment::create([
-                    'product_id' => $item['product_id'],
-                    'warehouse_id' => $request->warehouse_id,
-                    'type' => 'Purchase',
-                    'quantity_change' => $baseQtyAdded,
-                    'reason' => 'Purchase #' . $purchase->purchase_number . ' (Updated)',
-                ]);
             }
+
+            $this->transit->refreshStatus($purchase->fresh('items'));
 
             // Deduct paid amount from software account and create Finance Transaction
             if ($paid > 0 && $account) {
@@ -350,29 +331,32 @@ class PurchaseController extends Controller
                 }
             }
 
-            // 3. Revert stock (decrement items)
+            // 3. Revert only the stock that was actually received through GRNs.
+            // In-transit quantities were never added, so they must not be removed.
             foreach ($purchase->items as $item) {
+                $received = (float) $item->received_quantity;
+                if ($received <= 0) {
+                    continue;
+                }
+
                 $product = Product::find($item->product_id);
                 if ($product) {
-                    $product->decrement('quantity', $item->quantity);
+                    $this->inventory->change($product, -$received, [
+                        'warehouse_id' => $purchase->warehouse_id,
+                        'variant_id' => $item->variant_id,
+                        'type' => 'Purchase Return',
+                        'reference_number' => $purchase->purchase_number,
+                        'unit' => $item->unit ?: ($product->unit ?: 'pc'),
+                        'allow_negative' => true,
+                        'reason' => 'Purchase #' . $purchase->purchase_number . ' Cancelled: ' . $request->cancellation_reason,
+                    ]);
                 }
-                if ($purchase->warehouse_id) {
-                    \App\Models\WarehouseStock::where('warehouse_id', $purchase->warehouse_id)
-                        ->where('product_id', $item->product_id)
-                        ->decrement('quantity', $item->quantity);
-                }
-                StockAdjustment::create([
-                    'product_id' => $item->product_id,
-                    'warehouse_id' => $purchase->warehouse_id,
-                    'type' => 'Stock Out',
-                    'quantity_change' => -$item->quantity,
-                    'reason' => 'Purchase #' . $purchase->purchase_number . ' Cancelled: ' . $request->cancellation_reason,
-                ]);
             }
 
             // 4. Mark Purchase as CANCELLED (Preserve record for audit trail - Plan 3)
             $purchase->update([
                 'is_cancelled'        => true,
+                'status'              => PurchaseTransitService::STATUS_CANCELLED,
                 'payment_status'      => 'Cancelled',
                 'cancelled_at'        => now(),
                 'cancelled_by'        => Auth::id(),
@@ -387,6 +371,32 @@ class PurchaseController extends Controller
         });
 
         return redirect()->route('admin.purchases.index')->with('success', "Purchase Bill #{$purchase->purchase_number} kamyabi se Cancel / Void kar di gayi hai. Stock aur accounts revert ho gaye hain.");
+    }
+
+    /**
+     * Resolve a purchase line into product, optional volume, unit and base quantity.
+     *
+     * @return array{0:Product,1:?ProductVariant,2:string,3:float,4:float,5:bool}
+     */
+    protected function resolveLine(array $item): array
+    {
+        $product = Product::findOrFail($item['product_id']);
+        $unit = $item['unit'] ?? ($product->unit ?: 'pc');
+        $unitQty = (float) $item['quantity'];
+
+        if ($product->isVolume()) {
+            $variant = ProductVariant::where('product_id', $product->id)->find($item['variant_id'] ?? null);
+            if (!$variant) {
+                throw new \RuntimeException("Please select a volume for {$product->name}.");
+            }
+            $unit = $product->unit ?: 'pc';
+            return [$product, $variant, $unit, $unitQty, $unitQty, false];
+        }
+
+        $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
+        $baseQty = $isSubUnit ? ($unitQty * (float) $product->conversion_factor) : $unitQty;
+
+        return [$product, null, $unit, $unitQty, $baseQty, $isSubUnit];
     }
 
     protected function verifyAdminSecurity(Request $request): bool

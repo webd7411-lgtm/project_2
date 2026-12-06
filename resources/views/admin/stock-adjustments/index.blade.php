@@ -248,6 +248,12 @@
                                 </td>
                                 <td>
                                     <div class="fw-semibold text-dark">{{ $adj->product->name ?? 'Unknown Product' }}</div>
+                                    @if($adj->variant)
+                                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style="font-size:0.68rem;"><i class="bi bi-collection me-1"></i>{{ $adj->variant->name }}</span>
+                                    @endif
+                                    @if($adj->reference_number)
+                                        <small class="text-muted d-block" style="font-size:0.7rem;">Ref: {{ $adj->reference_number }}</small>
+                                    @endif
                                     @if($adj->product && ($adj->product->fabric || $adj->product->color))
                                         <small class="text-muted">{{ $adj->product->fabric }} {{ $adj->product->color ? '• ' . $adj->product->color : '' }}</small>
                                     @endif
@@ -289,8 +295,11 @@
                                 <td class="text-center">
                                     <span class="fw-bold fs-6 {{ $isPositive ? 'text-success' : 'text-danger' }}">
                                         {{ $isPositive ? '+' : '' }}{{ number_format($qtyChange) }}
-                                        <small class="text-muted fw-normal" style="font-size: 0.72rem;">{{ $adj->product->unit ?? 'pc' }}</small>
+                                        <small class="text-muted fw-normal" style="font-size: 0.72rem;">{{ $adj->unit ?: ($adj->product->unit ?? 'pc') }}</small>
                                     </span>
+                                    @if($adj->previous_stock !== null && $adj->new_stock !== null)
+                                        <div class="text-muted" style="font-size:0.7rem;">{{ $adj->previous_stock + 0 }} &rarr; <strong>{{ $adj->new_stock + 0 }}</strong></div>
+                                    @endif
                                 </td>
                                 <td>
                                     <div class="text-muted small text-truncate" style="max-width: 320px;" title="{{ $adj->reason }}">
@@ -337,11 +346,21 @@
                         <select name="product_id" id="modal_product_id" class="form-select" required>
                             <option value="">-- Select Product --</option>
                             @foreach($products as $p)
-                                <option value="{{ $p->id }}" data-qty="{{ $p->quantity }}" data-unit="{{ $p->unit ?: 'pc' }}">
+                                <option value="{{ $p->id }}"
+                                        data-qty="{{ $p->quantity }}"
+                                        data-unit="{{ $p->unit ?: 'pc' }}"
+                                        data-product-type="{{ $p->product_type ?? 'normal' }}"
+                                        data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'quantity' => (float) $v->quantity])->values()->toJson() }}">
                                     {{ $p->name }} {{ $p->barcode ? '['.$p->barcode.']' : '' }} (Current Total: {{ number_format($p->quantity) }} {{ $p->unit ?: 'pc' }})
                                 </option>
                             @endforeach
                         </select>
+                    </div>
+
+                    <div class="mb-3" id="modal_variant_wrap" style="display:none;">
+                        <label class="form-label small fw-bold text-dark">Volume <span class="text-danger">*</span></label>
+                        <select name="variant_id" id="modal_variant_id" class="form-select"></select>
+                        <small class="text-muted" style="font-size: 0.72rem;">Stock adjustment sirf selected volume par lagega.</small>
                     </div>
 
                     <div class="mb-3">
@@ -410,11 +429,35 @@ document.addEventListener('DOMContentLoaded', function () {
     const actionSelect = document.getElementById('modal_action_type');
     const typeSelect = document.getElementById('modal_adjustment_type');
 
-    if (productSelect && unitAddon) {
+    const variantWrap = document.getElementById('modal_variant_wrap');
+    const variantSelect = document.getElementById('modal_variant_id');
+
+    function refreshVariantSelect() {
+        if (!productSelect || !variantSelect || !variantWrap) return;
+        const selectedOpt = productSelect.options[productSelect.selectedIndex];
+        let variants = [];
+        if (selectedOpt && selectedOpt.value && selectedOpt.getAttribute('data-variants')) {
+            try { variants = JSON.parse(selectedOpt.getAttribute('data-variants')) || []; } catch (e) { variants = []; }
+        }
+        if (selectedOpt && selectedOpt.value && selectedOpt.getAttribute('data-product-type') === 'volume') {
+            variantSelect.innerHTML = '<option value="">-- Select Volume --</option>' + variants.map(function (v) {
+                return '<option value="' + v.id + '">' + v.name + ' (Stock: ' + v.quantity + ')</option>';
+            }).join('');
+            variantWrap.style.display = '';
+            variantSelect.required = true;
+        } else {
+            variantSelect.innerHTML = '';
+            variantWrap.style.display = 'none';
+            variantSelect.required = false;
+        }
+    }
+
+    if (productSelect) {
         productSelect.addEventListener('change', function () {
             const selectedOpt = this.options[this.selectedIndex];
             const unit = selectedOpt ? selectedOpt.getAttribute('data-unit') : 'pc';
-            unitAddon.textContent = unit || 'pc';
+            if (unitAddon) unitAddon.textContent = unit || 'pc';
+            refreshVariantSelect();
         });
     }
 

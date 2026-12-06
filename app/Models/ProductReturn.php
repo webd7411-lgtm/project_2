@@ -15,6 +15,7 @@ class ProductReturn extends Model
         'type',
         'reference_id',
         'product_id',
+        'variant_id',
         'quantity',
         'refund_amount',
         'account_id',
@@ -30,5 +31,10 @@ class ProductReturn extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'variant_id');
     }
 }

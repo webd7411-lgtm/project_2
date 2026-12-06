@@ -118,6 +118,11 @@
 }
 .cart-item:last-child { border-bottom: none; }
 .cart-item:hover { background-color: #f8fafc; }
+.cart-line-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; }
+.cart-line-edit .cart-field { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 10px; color: #64748b; font-weight: 600; }
+.cart-line-edit .form-control { width: 64px; height: 27px; padding: 2px 6px; font-size: 12px; }
+.cart-line-edit .cart-field-rate .form-control { width: 84px; }
+.cart-line-hint { font-size: 10px; color: #64748b; margin-left: auto; }
 </style>
 @endpush
 
@@ -158,6 +163,15 @@
                 $subPrice = (float)($product->sub_unit_price ?: ($basePrice * $factor));
                 $stock = (float)$product->shop_stock;
                 $godownStock = (float)$product->godown_stock;
+                $variantData = $product->activeVariants->map(function ($v) {
+                    return [
+                        'id' => $v->id,
+                        'name' => $v->name,
+                        'sku' => $v->sku,
+                        'selling_price' => (float) $v->selling_price,
+                        'quantity' => (float) $v->quantity,
+                    ];
+                })->values();
             @endphp
             <div class="col-6 col-sm-6 col-md-4 col-xl-3 product-item" 
                  data-id="{{ $product->id }}"
@@ -184,6 +198,8 @@
                          discount: {{ (float)$product->discount }},
                          stock: {{ $stock }},
                          godown_stock: {{ $godownStock }},
+                         product_type: @json($product->product_type ?? 'normal'),
+                         variants: @json($variantData),
                          stock_summary: @json($product->stock_summary)
                      })'>
                     <div class="card-body text-center p-2.5 d-flex flex-column justify-content-between">
@@ -196,6 +212,11 @@
                             @if(!empty($subUnit) && $factor > 1)
                             <div class="small text-success fw-semibold mb-1" style="font-size: 11px;">
                                 <i class="bi bi-box-seam"></i> {{ $subUnit }}: Rs. {{ number_format($subPrice, 2) }} <span class="text-muted">({{ $factor + 0 }} {{ $baseUnit }})</span>
+                            </div>
+                            @endif
+                            @if($product->isVolume())
+                            <div class="small text-primary fw-semibold mb-1" style="font-size: 11px;">
+                                <i class="bi bi-collection"></i> {{ $product->activeVariants->count() }} Volumes
                             </div>
                             @endif
                         </div>
@@ -336,6 +357,13 @@
                 <div class="d-flex justify-content-between align-items-center p-2 mb-3 rounded bg-light border">
                     <span class="small text-muted"><i class="bi bi-info-circle me-1"></i> Available Stock:</span>
                     <span class="badge bg-success fw-bold" id="modalStockBadge">0 pc</span>
+                </div>
+
+                <!-- Volume Selection (volume-based products) -->
+                <div class="mb-3" id="modalVolumeSection" style="display: none;">
+                    <label class="form-label small fw-bold mb-1 text-dark"><i class="bi bi-collection me-1 text-primary"></i> Select Volume</label>
+                    <div class="d-flex flex-wrap gap-2" id="modalVolumeOptions"></div>
+                    <small class="text-muted d-block mt-1" id="modalVolumeHelper"></small>
                 </div>
 
                 <!-- Unit Selection (if product has pack/sub-unit like Thaan, Set, Roll) -->
@@ -566,25 +594,58 @@
         // Default Unit setup
         activeModalProduct.selectedUnit = prod.base_unit;
         activeModalProduct.currentPrice = prod.base_price;
+        activeModalProduct.selectedVariantId = null;
+        activeModalProduct.selectedVariantName = '';
 
         var unitSection = document.getElementById('modalUnitSection');
         var unitOptions = document.getElementById('modalUnitOptions');
         var unitHelper = document.getElementById('modalUnitHelper');
+        var volumeSection = document.getElementById('modalVolumeSection');
+        var volumeOptions = document.getElementById('modalVolumeOptions');
+        var volumeHelper = document.getElementById('modalVolumeHelper');
 
-        if (prod.sub_unit && prod.conversion_factor > 1) {
-            unitSection.style.display = 'block';
-            unitOptions.innerHTML = `
-                <button type="button" class="btn btn-sm btn-primary modal-unit-btn flex-fill" data-unit="${prod.base_unit}" onclick="selectModalUnit('${prod.base_unit}', ${prod.base_price})">
-                    <i class="bi bi-circle-fill me-1" style="font-size:8px"></i> ${prod.base_unit} (Rs. ${prod.base_price.toFixed(2)})
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-primary modal-unit-btn flex-fill" data-unit="${prod.sub_unit}" onclick="selectModalUnit('${prod.sub_unit}', ${prod.sub_price})">
-                    <i class="bi bi-box-seam me-1"></i> ${prod.sub_unit} (Rs. ${prod.sub_price.toFixed(2)})
-                </button>
-            `;
-            unitHelper.textContent = `1 ${prod.sub_unit} = ${prod.conversion_factor} ${prod.base_unit}`;
-        } else {
+        if (prod.product_type === 'volume') {
+            // Volume products: choose the exact volume, each with its own price and stock.
             unitSection.style.display = 'none';
             unitHelper.textContent = '';
+            var volumes = prod.variants || [];
+            if (volumes.length === 0) {
+                volumeSection.style.display = 'block';
+                volumeOptions.innerHTML = '<span class="text-danger small">No volumes configured for this product.</span>';
+                volumeHelper.textContent = '';
+            } else {
+                volumeSection.style.display = 'block';
+                volumeOptions.innerHTML = volumes.map(function(v) {
+                    return `<button type="button" class="btn btn-sm btn-outline-primary modal-volume-btn" data-variant-id="${v.id}" onclick="selectModalVolume(${v.id}, '${String(v.name).replace(/'/g, "\\'")}', ${v.selling_price}, ${v.quantity})">
+                        <i class="bi bi-tag me-1"></i> ${v.name}
+                        <span class="badge bg-light text-dark border ms-1">${v.quantity} ${prod.base_unit}</span>
+                    </button>`;
+                }).join('');
+                volumeHelper.textContent = 'Select the volume you are selling. Stock is deducted from that volume only.';
+
+                var first = volumes.find(function(v) { return v.quantity > 0; }) || volumes[0];
+                selectModalVolume(first.id, first.name, first.selling_price, first.quantity);
+            }
+        } else {
+            volumeSection.style.display = 'none';
+            volumeOptions.innerHTML = '';
+            volumeHelper.textContent = '';
+
+            if (prod.sub_unit && prod.conversion_factor > 1) {
+                unitSection.style.display = 'block';
+                unitOptions.innerHTML = `
+                    <button type="button" class="btn btn-sm btn-primary modal-unit-btn flex-fill" data-unit="${prod.base_unit}" onclick="selectModalUnit('${prod.base_unit}', ${prod.base_price})">
+                        <i class="bi bi-circle-fill me-1" style="font-size:8px"></i> ${prod.base_unit} (Rs. ${prod.base_price.toFixed(2)})
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary modal-unit-btn flex-fill" data-unit="${prod.sub_unit}" onclick="selectModalUnit('${prod.sub_unit}', ${prod.sub_price})">
+                        <i class="bi bi-box-seam me-1"></i> ${prod.sub_unit} (Rs. ${prod.sub_price.toFixed(2)})
+                    </button>
+                `;
+                unitHelper.textContent = `1 ${prod.sub_unit} = ${prod.conversion_factor} ${prod.base_unit}`;
+            } else {
+                unitSection.style.display = 'none';
+                unitHelper.textContent = '';
+            }
         }
 
         // Qty & Unit setup
@@ -699,6 +760,31 @@
         });
     }
 
+    window.selectModalVolume = function(variantId, name, price, stock) {
+        if (!activeModalProduct) return;
+        activeModalProduct.selectedVariantId = variantId;
+        activeModalProduct.selectedVariantName = name;
+        activeModalProduct.selectedUnit = activeModalProduct.base_unit;
+        activeModalProduct.currentPrice = price;
+
+        document.getElementById('modalPriceInput').value = (parseFloat(price) || 0).toFixed(2);
+        document.getElementById('modalQtyUnitLabel').textContent = activeModalProduct.base_unit;
+        document.getElementById('modalRateUnitLabel').textContent = activeModalProduct.base_unit;
+        document.getElementById('modalStockBadge').textContent = name + ': ' + stock + ' ' + activeModalProduct.base_unit;
+
+        document.querySelectorAll('.modal-volume-btn').forEach(function(btn) {
+            if (String(btn.getAttribute('data-variant-id')) === String(variantId)) {
+                btn.classList.remove('btn-outline-primary');
+                btn.classList.add('btn-primary');
+            } else {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-outline-primary');
+            }
+        });
+
+        calculateModalTotal();
+    };
+
     window.selectModalUnit = function(unitName, price) {
         if (!activeModalProduct) return;
         activeModalProduct.selectedUnit = unitName;
@@ -758,9 +844,18 @@
         var discInput = document.getElementById('modalDiscountInput');
         var disc = discInput ? (parseFloat(discInput.value) || 0) : 0;
         var unit = activeModalProduct.selectedUnit || activeModalProduct.base_unit;
+        var variantId = activeModalProduct.selectedVariantId || null;
+
+        if (activeModalProduct.product_type === 'volume' && !variantId) {
+            alert('Please select a volume first.');
+            return;
+        }
 
         var variantText = '';
         var parts = [];
+        if (activeModalProduct.product_type === 'volume') {
+            variantText = activeModalProduct.selectedVariantName || '';
+        }
         if (activeModalProduct.fabric) parts.push(activeModalProduct.fabric);
         if (activeModalProduct.color) parts.push(activeModalProduct.color);
         if (activeModalProduct.size) parts.push(activeModalProduct.size);
@@ -768,7 +863,7 @@
 
         // Check if matching item already in cart
         var existing = cart.find(function(i) {
-            return i.id === activeModalProduct.id && i.unit === unit && i.variant === variantText && i.price === price;
+            return i.id === activeModalProduct.id && i.unit === unit && i.variant_id === variantId && i.variant === variantText && i.price === price;
         });
 
         if (existing) {
@@ -784,6 +879,7 @@
                 conversion_factor: activeModalProduct.conversion_factor,
                 unit: unit,
                 variant: variantText,
+                variant_id: variantId,
                 qty: qty,
                 price: price,
                 discount: disc,
@@ -834,52 +930,121 @@
 
     function renderCart() {
         var html = '';
-        var subtotal = 0, discountTotal = 0;
 
         cart.forEach(function(item, idx) {
             var lineTotal = item.price * item.qty;
             var lineDisc = item.discount;
-            subtotal += lineTotal;
-            discountTotal += lineDisc;
 
-            var isSub = item.sub_unit && (item.unit.toLowerCase() === item.sub_unit.toLowerCase());
-            var deductedBaseQty = isSub ? (item.qty * item.conversion_factor) : item.qty;
+            var isSub = item.sub_unit && (String(item.unit).toLowerCase() === String(item.sub_unit).toLowerCase());
 
             html += `
             <div class="cart-item">
-                <div class="d-flex justify-content-between align-items-start mb-1">
-                    <div style="flex:1; padding-right: 6px;">
+                <div class="d-flex justify-content-between align-items-start mb-1 gap-2">
+                    <div style="flex:1; min-width: 0;">
                         <span class="fw-bold text-dark d-block" style="font-size: 13px; line-height: 1.2;">${item.name}</span>
                         <div class="d-flex flex-wrap gap-1 align-items-center mt-1">
-                            <span class="badge ${isSub ? 'bg-success' : 'bg-primary'}" style="font-size: 10px;">${item.qty} ${item.unit}</span>
                             ${item.variant ? `<span class="badge bg-light text-dark border" style="font-size: 10px;">${item.variant}</span>` : ''}
-                            ${isSub ? `<span class="text-muted" style="font-size: 10px;">(${deductedBaseQty} ${item.base_unit})</span>` : ''}
+                            <span class="badge ${isSub ? 'bg-success' : 'bg-primary'}" style="font-size: 10px;">${item.unit}</span>
                         </div>
                     </div>
-                    <div class="text-end">
-                        <span class="fw-bold text-dark d-block" style="font-size: 13px;">Rs. ${(lineTotal - lineDisc).toFixed(2)}</span>
+                    <div class="text-end" style="flex-shrink: 0;">
+                        <span class="fw-bold text-dark d-block" id="cartLineTotal-${idx}" style="font-size: 13px;">Rs. ${(lineTotal - lineDisc).toFixed(2)}</span>
                         <button type="button" class="btn btn-link text-danger p-0 mt-0.5" onclick="removeFromCart(${idx})" title="Remove">
                             <i class="bi bi-trash" style="font-size: 13px;"></i>
                         </button>
                     </div>
                 </div>
-                <div class="d-flex justify-content-between align-items-center text-muted" style="font-size: 11px;">
-                    <span>Rate: Rs. ${item.price.toFixed(2)} / ${item.unit}</span>
-                    ${lineDisc > 0 ? `<span class="text-danger">Disc: -Rs. ${lineDisc.toFixed(2)}</span>` : ''}
+                <div class="cart-line-edit">
+                    <label class="cart-field">Qty
+                        <input type="number" class="form-control form-control-sm" min="0.01" step="any" value="${item.qty}"
+                               oninput="updateCartQty(${idx}, this.value)" onblur="normalizeCartField(${idx}, 'qty', this)"
+                               aria-label="Quantity">
+                    </label>
+                    <label class="cart-field cart-field-rate">Rate
+                        <input type="number" class="form-control form-control-sm" min="0" step="0.01" value="${Number(item.price).toFixed(2)}"
+                               oninput="updateCartPrice(${idx}, this.value)" onblur="normalizeCartField(${idx}, 'price', this)"
+                               aria-label="Rate per unit">
+                    </label>
+                    <span class="cart-line-hint" id="cartLineHint-${idx}">${cartLineHint(item)}</span>
                 </div>
+                ${lineDisc > 0 ? `<div class="text-danger" style="font-size: 10px;">Disc: -Rs. ${lineDisc.toFixed(2)}</div>` : ''}
             </div>
             `;
         });
 
         cartItems.innerHTML = html || '<div class="text-center text-muted py-4"><i class="bi bi-cart-x fs-1 d-block mb-1 text-secondary"></i>Your cart is empty.<br><small>Click on any product to add it.</small></div>';
         cartItemCount.textContent = cart.length + ' Items';
+        recalcCartTotals();
+    }
+
+    // Quantity / rate are editable right in the cart.
+    window.updateCartQty = function(index, value) {
+        var item = cart[index];
+        var qty = parseFloat(value);
+        if (!item || !isFinite(qty) || qty <= 0) return;
+        item.qty = qty;
+        refreshCartLine(index);
+    };
+
+    window.updateCartPrice = function(index, value) {
+        var item = cart[index];
+        var price = parseFloat(value);
+        if (!item || !isFinite(price) || price < 0) return;
+        item.price = price;
+        refreshCartLine(index);
+    };
+
+    window.normalizeCartField = function(index, field, input) {
+        var item = cart[index];
+        if (!item) return;
+
+        if (field === 'qty') {
+            var qty = parseFloat(input.value);
+            item.qty = (isFinite(qty) && qty > 0) ? qty : 1;
+            input.value = item.qty;
+        } else {
+            var price = parseFloat(input.value);
+            item.price = (isFinite(price) && price >= 0) ? price : 0;
+            input.value = item.price.toFixed(2);
+        }
+
+        refreshCartLine(index);
+    };
+
+    function cartLineHint(item) {
+        var isSub = item.sub_unit && String(item.unit).toLowerCase() === String(item.sub_unit).toLowerCase();
+        return isSub ? '(' + (item.qty * item.conversion_factor) + ' ' + item.base_unit + ')' : '';
+    }
+
+    function refreshCartLine(index) {
+        var item = cart[index];
+        if (!item) return;
+
+        var totalEl = document.getElementById('cartLineTotal-' + index);
+        if (totalEl) {
+            totalEl.textContent = 'Rs. ' + Math.max(0, item.price * item.qty - item.discount).toFixed(2);
+        }
+
+        var hintEl = document.getElementById('cartLineHint-' + index);
+        if (hintEl) {
+            hintEl.textContent = cartLineHint(item);
+        }
+
+        recalcCartTotals();
+    }
+
+    function recalcCartTotals() {
+        var subtotal = 0, discountTotal = 0;
+        cart.forEach(function(item) {
+            subtotal += item.price * item.qty;
+            discountTotal += item.discount;
+        });
 
         var grandTotal = Math.max(0, subtotal - discountTotal);
         subtotalEl.textContent = subtotal.toFixed(2);
         discountTotalEl.textContent = discountTotal.toFixed(2);
         grandTotalEl.textContent = grandTotal.toFixed(2);
 
-        // Autofill paid amount
         if (paidAmountInput) {
             paidAmountInput.value = grandTotal.toFixed(2);
         }
@@ -899,6 +1064,7 @@
         var items = cart.map(function(i) {
             return {
                 product_id: i.id,
+                variant_id: i.variant_id || null,
                 unit: i.unit,
                 quantity: i.qty,
                 price: i.price,
@@ -913,14 +1079,6 @@
         var paid = parseFloat(paidAmountInput.value) || 0;
 
         isSubmittingSale = true;
-
-        // Open print window synchronously to prevent browser popup blockers
-        var printWindow = window.open('about:blank', '_blank');
-        if (printWindow) {
-            try {
-                printWindow.document.write('<!DOCTYPE html><html><head><title>Printing Invoice...</title></head><body style="font-family:sans-serif;text-align:center;padding:50px;"><h5>Generating Invoice...</h5><p style="color:#666;font-size:12px;">Please wait while your bill is prepared.</p></body></html>');
-            } catch(e) {}
-        }
 
         fetch('{{ route('admin.sales.store') }}', {
             method: 'POST',
@@ -948,11 +1106,11 @@
         .then(function(res) {
             isSubmittingSale = false;
             if (res.success) {
-                // Navigate popup to the invoice page (which triggers print automatically)
-                if (printWindow && !printWindow.closed) {
-                    printWindow.location.href = '/admin/sales/' + res.sale_id + '/invoice';
+                // Print invoice in the same tab via hidden iframe (no new browser tab)
+                if (typeof window.printUrlInSameTab === 'function') {
+                    window.printUrlInSameTab('/admin/sales/' + res.sale_id + '/invoice');
                 } else {
-                    window.open('/admin/sales/' + res.sale_id + '/invoice', '_blank');
+                    window.location.href = '/admin/sales/' + res.sale_id + '/invoice';
                 }
 
                 // Show success toast

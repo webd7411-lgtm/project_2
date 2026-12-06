@@ -18,6 +18,7 @@
                         <th>#</th>
                         <th>Barcode</th>
                         <th>Name</th>
+                        <th>Type</th>
                         <th>Category</th>
                         <th>Brand</th>
                         <th>Price</th>
@@ -31,7 +32,21 @@
                     <tr>
                         <td>{{ $loop->iteration }}</td>
                         <td><code>{{ $product->barcode }}</code></td>
-                        <td><span class="fw-semibold text-dark">{{ $product->name }}</span></td>
+                        <td>
+                            <span class="fw-semibold text-dark">{{ $product->name }}</span>
+                            @if($product->isSet())
+                                <br><small class="text-muted">1 {{ $product->sub_unit ?: 'Set' }} = {{ $product->conversion_factor + 0 }} {{ $product->unit ?? 'pc' }}</small>
+                            @endif
+                        </td>
+                        <td>
+                            @if($product->isSet())
+                                <span class="badge bg-info text-dark"><i class="bi bi-boxes me-1"></i>Set</span>
+                            @elseif($product->isVolume())
+                                <span class="badge bg-primary"><i class="bi bi-collection me-1"></i>Volume</span>
+                            @else
+                                <span class="badge bg-secondary">Normal</span>
+                            @endif
+                        </td>
                         <td>{{ $product->category->name ?? '-' }}</td>
                         <td>{{ $product->brand->name ?? '-' }}</td>
                         <td>
@@ -41,13 +56,20 @@
                             @endif
                         </td>
                         <td>
-                            @if($product->quantity <= $product->min_stock_alert)
-                                <span class="badge bg-danger">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                            @if($product->isVolume())
+                                @foreach($product->activeVariants as $v)
+                                    <div class="small">{{ $v->name }}: <strong>{{ $v->quantity + 0 }}</strong> {{ $product->unit ?? 'pc' }}</div>
+                                @endforeach
+                                <small class="text-muted">Total: {{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</small>
                             @else
-                                <span class="badge bg-success">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
-                            @endif
-                            @if($product->hasSubUnit())
-                                <br><small class="text-muted">({{ floor($product->quantity / $product->conversion_factor) }} {{ $product->sub_unit }})</small>
+                                @if($product->quantity <= $product->min_stock_alert)
+                                    <span class="badge bg-danger">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                                @else
+                                    <span class="badge bg-success">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                                @endif
+                                @if($product->isSet() && $product->conversion_factor > 1)
+                                    <br><small class="text-muted">{{ floor($product->quantity / $product->conversion_factor) }} {{ $product->sub_unit ?: 'Set' }} + {{ (int) fmod($product->quantity, $product->conversion_factor) }} loose</small>
+                                @endif
                             @endif
                         </td>
                         <td>

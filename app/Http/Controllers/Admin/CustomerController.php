@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Account;
-use App\Models\FinanceTransaction;
+use App\Services\CustomerPaymentService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
 
 class CustomerController extends Controller
 {
-    public function __construct()
+    protected CustomerPaymentService $payments;
+
+    public function __construct(CustomerPaymentService $payments)
     {
+        $this->payments = $payments;
+
         $this->middleware('permission:customers.view')->only(['index', 'show']);
         $this->middleware('permission:customers.create')->only(['create', 'store']);
         $this->middleware('permission:customers.edit')->only(['edit', 'update']);
@@ -129,45 +131,13 @@ class CustomerController extends Controller
             $account = Account::where('is_active', true)->first() ?? Account::first();
         }
 
-        DB::transaction(function () use ($request, $customer, $account) {
-            $paymentMethodName = $account ? $account->name : ($request->payment_method ?: 'Cash');
-
-            $customer->payments()->create([
-                'amount'           => $request->amount,
-                'account_id'       => $account ? $account->id : null,
-                'payment_method'   => $paymentMethodName,
-                'payment_date'     => $request->payment_date,
-                'notes'            => $request->notes,
-                'paymentable_type' => Customer::class,
-                'paymentable_id'   => $customer->id,
-            ]);
-
-            $customer->decrement('balance', $request->amount);
-
-            if ($account) {
-                // Credit software account
-                $account->credit((float)$request->amount);
-
-                // Create Finance Transaction for Account Statement / Ledger
-                FinanceTransaction::create([
-                    'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_in'),
-                    'type'             => 'payment_in',
-                    'category'         => 'customer_payment',
-                    'account_id'       => $account->id,
-                    'customer_id'      => $customer->id,
-                    'amount'           => (float)$request->amount,
-                    'payment_method'   => $account->name,
-                    'payment_date'     => $request->payment_date,
-                    'reference_number' => 'REC-CUST-' . $customer->id,
-                    'notes'            => 'Customer Recovery: ' . $customer->name . ($request->notes ? ' - ' . $request->notes : ''),
-                    'user_id'          => Auth::id(),
-                ]);
-            }
-
-            if (class_exists(\App\Models\AuditLog::class)) {
-                \App\Models\AuditLog::record('Customer Recovery', "Customer: {$customer->name}, Amount: {$request->amount}, Account: {$paymentMethodName}");
-            }
-        });
+        $this->payments->record(
+            $customer,
+            $account,
+            (float) $request->amount,
+            $request->payment_date,
+            $request->notes
+        );
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([

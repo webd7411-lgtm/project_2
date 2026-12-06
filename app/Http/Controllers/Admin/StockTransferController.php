@@ -8,6 +8,7 @@ use App\Models\WarehouseStock;
 use App\Models\StockAdjustment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StockTransferController extends Controller
 {
@@ -36,51 +37,75 @@ class StockTransferController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'from_warehouse' => 'required|exists:warehouses,id',
-            'to_warehouse' => 'required|exists:warehouses,id|different:from_warehouse',
-            'product_id' => 'required|exists:products,id',
-            'quantity' => 'required|numeric|min:0.01',
+        // Ek transfer me ek se zyada products (har product ki apni quantity ke saath) bheje ja sakte hain.
+        $validated = $request->validate([
+            'from_warehouse'   => 'required|exists:warehouses,id',
+            'to_warehouse'     => 'required|exists:warehouses,id|different:from_warehouse',
+            'product_id'       => 'required|array|min:1',
+            'product_id.*'     => 'required|exists:products,id',
+            'quantity'         => 'required|array|min:1',
+            'quantity.*'       => 'required|numeric|min:0.01',
         ]);
 
-        DB::transaction(function () use ($request) {
-            $fromStock = WarehouseStock::where('warehouse_id', $request->from_warehouse)
-                ->where('product_id', $request->product_id)
-                ->first();
-
-            if (!$fromStock || $fromStock->quantity < $request->quantity) {
-                throw new \Exception('Insufficient stock in source warehouse.');
+        // Agar kisi product ko do dafa select kiya gaya ho to uski quantity combine kar dete hain.
+        $items = [];
+        foreach ($validated['product_id'] as $i => $productId) {
+            if (!isset($validated['quantity'][$i])) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'Har selected product ke liye transfer quantity enter karein.',
+                ]);
             }
+            $productId = (int) $productId;
+            $items[$productId] = ($items[$productId] ?? 0) + (float) $validated['quantity'][$i];
+        }
 
-            // Deduct from source
-            $fromStock->decrement('quantity', $request->quantity);
+        try {
+            DB::transaction(function () use ($items, $validated) {
+                $from = Warehouse::findOrFail($validated['from_warehouse']);
+                $to = Warehouse::findOrFail($validated['to_warehouse']);
 
-            // Add to destination
-            WarehouseStock::updateOrCreate(
-                ['warehouse_id' => $request->to_warehouse, 'product_id' => $request->product_id],
-                ['quantity' => DB::raw('quantity + ' . $request->quantity)]
-            );
+                foreach ($items as $productId => $quantity) {
+                    $fromStock = WarehouseStock::where('warehouse_id', $from->id)
+                        ->where('product_id', $productId)
+                        ->first();
 
-            $from = Warehouse::find($request->from_warehouse);
-            $to = Warehouse::find($request->to_warehouse);
+                    $productName = $fromStock && $fromStock->product ? $fromStock->product->name : 'selected product';
+                    if (!$fromStock || (float) $fromStock->quantity < $quantity) {
+                        throw new \Exception("Insufficient stock in source warehouse for {$productName}.");
+                    }
 
-            StockAdjustment::create([
-                'product_id' => $request->product_id,
-                'warehouse_id' => $request->from_warehouse,
-                'type' => 'Transfer',
-                'quantity_change' => -$request->quantity,
-                'reason' => "Transferred to {$to->name}",
-            ]);
+                    // Deduct from source
+                    $fromStock->decrement('quantity', $quantity);
 
-            StockAdjustment::create([
-                'product_id' => $request->product_id,
-                'warehouse_id' => $request->to_warehouse,
-                'type' => 'Transfer',
-                'quantity_change' => $request->quantity,
-                'reason' => "Received from {$from->name}",
-            ]);
-        });
+                    // Add to destination
+                    WarehouseStock::updateOrCreate(
+                        ['warehouse_id' => $to->id, 'product_id' => $productId],
+                        ['quantity' => DB::raw('quantity + ' . (float) $quantity)]
+                    );
 
-        return redirect()->route('admin.stock-transfers.index')->with('success', 'Stock transferred successfully.');
+                    // Har product ke liye out/in entries create karein
+                    StockAdjustment::create([
+                        'product_id' => $productId,
+                        'warehouse_id' => $from->id,
+                        'type' => 'Transfer',
+                        'quantity_change' => -$quantity,
+                        'reason' => "Transferred to {$to->name}",
+                    ]);
+
+                    StockAdjustment::create([
+                        'product_id' => $productId,
+                        'warehouse_id' => $to->id,
+                        'type' => 'Transfer',
+                        'quantity_change' => $quantity,
+                        'reason' => "Received from {$from->name}",
+                    ]);
+                }
+            });
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('admin.stock-transfers.index')
+            ->with('success', count($items) . ' product(s) transferred successfully.');
     }
 }

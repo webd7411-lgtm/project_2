@@ -18,6 +18,10 @@ use App\Models\Brand;
 use App\Models\Account;
 use App\Models\FinanceTransaction;
 use App\Models\PurchaseItem;
+use App\Models\Bilty;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
+use App\Services\PurchaseTransitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -26,7 +30,7 @@ class ReportController extends Controller
     public function __construct()
     {
         $this->middleware('permission:reports.sales')->only(['sales']);
-        $this->middleware('permission:reports.purchases')->only(['purchases']);
+        $this->middleware('permission:reports.purchases')->only(['purchases', 'purchaseTransit']);
         $this->middleware('permission:reports.profit')->only(['profit']);
         $this->middleware('permission:reports.business_summary')->only(['businessSummary']);
         $this->middleware('permission:reports.cashbook')->only(['cashbook']);
@@ -60,39 +64,289 @@ class ReportController extends Controller
     {
         $query = SaleItem::select('sale_items.*')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sale_items.product_id', '=', 'products.id');
+            ->join('products', 'sale_items.product_id', '=', 'products.id')
+            ->where('sales.is_cancelled', false)
+            ->where('sales.is_held', false)
+            ->with([
+                'sale.customer',
+                'sale.warehouse',
+                'product.category',
+                'product.brand',
+                'variant',
+            ]);
 
-        if ($request->filled('from')) $query->whereDate('sales.sale_date', '>=', $request->from);
-        if ($request->filled('to')) $query->whereDate('sales.sale_date', '<=', $request->to);
-        if ($request->filled('warehouse_id')) $query->where('sales.warehouse_id', $request->warehouse_id);
-
-        $items = $query->get();
-        $totalRevenue = 0;
-        $totalCost = 0;
-        $totalProfit = 0;
-
-        foreach ($items as $item) {
-            $revenue = $item->total;
-            $cost = $item->quantity * ($item->product->purchase_price ?? 0);
-            $totalRevenue += $revenue;
-            $totalCost += $cost;
-            $totalProfit += ($revenue - $cost);
+        // Date & Time filtering
+        if ($request->filled('from') && $request->filled('from_time')) {
+            $fromTime = strlen($request->from_time) === 5 ? $request->from_time . ':00' : $request->from_time;
+            $query->where(function ($q) use ($request, $fromTime) {
+                $q->whereDate('sales.sale_date', '>', $request->from)
+                    ->orWhere(function ($q2) use ($request, $fromTime) {
+                        $q2->whereDate('sales.sale_date', '=', $request->from)
+                            ->whereTime('sales.created_at', '>=', $fromTime);
+                    });
+            });
+        } elseif ($request->filled('from')) {
+            $query->whereDate('sales.sale_date', '>=', $request->from);
+        } elseif ($request->filled('from_time')) {
+            $fromTime = strlen($request->from_time) === 5 ? $request->from_time . ':00' : $request->from_time;
+            $query->whereTime('sales.created_at', '>=', $fromTime);
         }
 
-        $totalExpenses = Expense::when($request->filled('from'), fn($q) => $q->whereDate('expense_date', '>=', $request->from))
+        if ($request->filled('to') && $request->filled('to_time')) {
+            $toTime = strlen($request->to_time) === 5 ? $request->to_time . ':59' : $request->to_time;
+            $query->where(function ($q) use ($request, $toTime) {
+                $q->whereDate('sales.sale_date', '<', $request->to)
+                    ->orWhere(function ($q2) use ($request, $toTime) {
+                        $q2->whereDate('sales.sale_date', '=', $request->to)
+                            ->whereTime('sales.created_at', '<=', $toTime);
+                    });
+            });
+        } elseif ($request->filled('to')) {
+            $query->whereDate('sales.sale_date', '<=', $request->to);
+        } elseif ($request->filled('to_time')) {
+            $toTime = strlen($request->to_time) === 5 ? $request->to_time . ':59' : $request->to_time;
+            $query->whereTime('sales.created_at', '<=', $toTime);
+        }
+
+        // Entity filters
+        if ($request->filled('warehouse_id')) {
+            $query->where('sales.warehouse_id', $request->warehouse_id);
+        }
+        if ($request->filled('product_id')) {
+            $query->where('sale_items.product_id', $request->product_id);
+        }
+        if ($request->filled('category_id')) {
+            $query->where('products.category_id', $request->category_id);
+        }
+        if ($request->filled('customer_id')) {
+            if ($request->customer_id === 'walkin') {
+                $query->whereNull('sales.customer_id');
+            } else {
+                $query->where('sales.customer_id', $request->customer_id);
+            }
+        }
+        if ($request->filled('sale_id')) {
+            $query->where('sales.id', $request->sale_id);
+        }
+        if ($request->filled('supplier_id')) {
+            $supplierId = $request->supplier_id;
+            $query->whereExists(function ($sub) use ($supplierId) {
+                $sub->select(DB::raw(1))
+                    ->from('purchase_items')
+                    ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
+                    ->whereColumn('purchase_items.product_id', 'sale_items.product_id')
+                    ->where('purchases.supplier_id', $supplierId)
+                    ->where('purchases.is_cancelled', false);
+            });
+        }
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('sales.invoice_number', 'like', "%{$s}%")
+                    ->orWhere('products.name', 'like', "%{$s}%")
+                    ->orWhere('products.barcode', 'like', "%{$s}%")
+                    ->orWhereExists(function ($sub) use ($s) {
+                        $sub->select(DB::raw(1))
+                            ->from('customers')
+                            ->whereColumn('customers.id', 'sales.customer_id')
+                            ->where('customers.name', 'like', "%{$s}%");
+                    });
+            });
+        }
+
+        $items = $query->orderByDesc('sales.sale_date')
+            ->orderByDesc('sales.created_at')
+            ->orderByDesc('sale_items.id')
+            ->get();
+
+        // Map product_id => latest/all vendor names in a single query
+        $productIds = $items->pluck('product_id')->unique()->filter()->values();
+        $productVendors = [];
+        if ($productIds->isNotEmpty()) {
+            $vendorRows = DB::table('purchase_items')
+                ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
+                ->join('suppliers', 'purchases.supplier_id', '=', 'suppliers.id')
+                ->whereIn('purchase_items.product_id', $productIds)
+                ->where('purchases.is_cancelled', false)
+                ->orderByDesc('purchases.purchase_date')
+                ->orderByDesc('purchases.id')
+                ->select('purchase_items.product_id', 'suppliers.id as supplier_id', 'suppliers.name as supplier_name')
+                ->get();
+
+            foreach ($vendorRows as $vr) {
+                if (!isset($productVendors[$vr->product_id])) {
+                    $productVendors[$vr->product_id] = [
+                        'primary_id' => $vr->supplier_id,
+                        'primary_name' => $vr->supplier_name,
+                        'names' => [],
+                    ];
+                }
+                if (!in_array($vr->supplier_name, $productVendors[$vr->product_id]['names'], true)) {
+                    $productVendors[$vr->product_id]['names'][] = $vr->supplier_name;
+                }
+            }
+        }
+
+        $profitStatus = $request->input('profit_status');
+        $rows = collect();
+
+        foreach ($items as $item) {
+            $revenue = (float) $item->total;
+            $unitCost = ($item->variant && (float) $item->variant->purchase_price > 0)
+                ? (float) $item->variant->purchase_price
+                : (float) ($item->product->purchase_price ?? 0);
+            $qty = (float) $item->quantity;
+            $cost = $qty * $unitCost;
+            $profit = $revenue - $cost;
+            $margin = $revenue > 0 ? ($profit / $revenue) * 100 : 0;
+
+            if ($profitStatus === 'profit' && $profit <= 0) {
+                continue;
+            }
+            if ($profitStatus === 'loss' && $profit >= 0) {
+                continue;
+            }
+
+            $vInfo = $productVendors[$item->product_id] ?? null;
+            $vendorLabel = $vInfo ? implode(', ', $vInfo['names']) : 'No Vendor';
+
+            $saleDate = $item->sale?->sale_date;
+            $saleTime = $item->sale?->created_at ? $item->sale->created_at->format('h:i A') : '';
+            $saleDateFormatted = $saleDate ? \Carbon\Carbon::parse($saleDate)->format('d M Y') : '-';
+
+            $rows->push([
+                'sale_id' => $item->sale_id,
+                'invoice_number' => $item->sale?->invoice_number ?? '-',
+                'sale_url' => $item->sale ? route('admin.sales.show', $item->sale_id) : null,
+                'sale_date' => $saleDate ?? '',
+                'sale_date_formatted' => $saleDateFormatted,
+                'sale_time' => $saleTime,
+                'customer_id' => $item->sale?->customer_id ?? 'walkin',
+                'customer_name' => $item->sale?->customer?->name ?? 'Walk-in Customer',
+                'warehouse_name' => $item->sale?->warehouse?->name ?? 'Main Shop',
+                'product_id' => $item->product_id,
+                'product_name' => $item->product?->name ?? 'Deleted Product',
+                'variant_name' => $item->variant?->name,
+                'barcode' => $item->product?->barcode ?? '-',
+                'category_id' => $item->product?->category_id ?? 0,
+                'category_name' => $item->product?->category?->name ?? 'Uncategorized',
+                'brand_name' => $item->product?->brand?->name ?? '-',
+                'vendor_id' => $vInfo['primary_id'] ?? 0,
+                'vendor_primary' => $vInfo['primary_name'] ?? 'No Vendor',
+                'vendor_names' => $vendorLabel,
+                'qty' => $qty,
+                'unit' => $item->unit ?: ($item->product?->unit ?: 'pc'),
+                'unit_price' => (float) $item->price,
+                'unit_cost' => $unitCost,
+                'revenue' => $revenue,
+                'cost' => $cost,
+                'profit' => $profit,
+                'margin' => $margin,
+            ]);
+        }
+
+        $totalRevenue = $rows->sum('revenue');
+        $totalCost = $rows->sum('cost');
+        $totalProfit = $rows->sum('profit');
+        $totalQty = $rows->sum('qty');
+        $totalItemsCount = $rows->count();
+        $uniqueSalesCount = $rows->pluck('sale_id')->unique()->count();
+
+        $totalExpenses = (float) Expense::when($request->filled('from'), fn($q) => $q->whereDate('expense_date', '>=', $request->from))
             ->when($request->filled('to'), fn($q) => $q->whereDate('expense_date', '<=', $request->to))
             ->sum('amount');
 
         $netProfit = $totalProfit - $totalExpenses;
+        $grossMargin = $totalRevenue > 0 ? ($totalProfit / $totalRevenue) * 100 : 0;
+
+        $groupBy = $request->input('group_by', 'item');
+        if (!in_array($groupBy, ['item', 'sale', 'product', 'category', 'customer', 'vendor', 'datetime'], true)) {
+            $groupBy = 'item';
+        }
+
+        $groupedRows = collect();
+        if ($groupBy !== 'item') {
+            $keyField = match ($groupBy) {
+                'sale' => 'sale_id',
+                'product' => 'product_id',
+                'category' => 'category_id',
+                'customer' => 'customer_id',
+                'vendor' => 'vendor_id',
+                'datetime' => 'sale_date',
+            };
+
+            $groupedRows = $rows->groupBy($keyField)->map(function ($group) use ($groupBy) {
+                $first = $group->first();
+                $rev = $group->sum('revenue');
+                $cst = $group->sum('cost');
+                $prf = $group->sum('profit');
+                return [
+                    'label' => match ($groupBy) {
+                        'sale' => $first['invoice_number'],
+                        'product' => $first['product_name'],
+                        'category' => $first['category_name'],
+                        'customer' => $first['customer_name'],
+                        'vendor' => $first['vendor_primary'],
+                        'datetime' => $first['sale_date_formatted'],
+                    },
+                    'sub_label' => match ($groupBy) {
+                        'sale' => $first['sale_date_formatted'] . ($first['sale_time'] ? ' • ' . $first['sale_time'] : '') . ' • ' . $first['customer_name'],
+                        'product' => $first['category_name'] . ' • ' . $first['vendor_primary'],
+                        'category' => $group->pluck('product_id')->unique()->count() . ' products',
+                        'customer' => $group->pluck('sale_id')->unique()->count() . ' invoices',
+                        'vendor' => $group->pluck('product_id')->unique()->count() . ' products',
+                        'datetime' => $group->pluck('sale_id')->unique()->count() . ' invoices',
+                    },
+                    'sale_url' => $groupBy === 'sale' ? $first['sale_url'] : null,
+                    'warehouse_name' => $first['warehouse_name'],
+                    'invoices_count' => $group->pluck('sale_id')->unique()->count(),
+                    'items_count' => $group->count(),
+                    'qty' => $group->sum('qty'),
+                    'revenue' => $rev,
+                    'cost' => $cst,
+                    'profit' => $prf,
+                    'margin' => $rev > 0 ? ($prf / $rev) * 100 : 0,
+                ];
+            })->sortByDesc('profit')->values();
+        }
 
         $warehouses = Warehouse::where('status', true)->orWhere('status', 'active')->get();
+        $categories = Category::orderBy('name')->get();
+        $products = Product::orderBy('name')->get(['id', 'name', 'barcode']);
+        $customers = Customer::orderBy('name')->get(['id', 'name']);
+        $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
+        $recentSales = Sale::where('is_cancelled', false)
+            ->where('is_held', false)
+            ->latest('sale_date')
+            ->latest('id')
+            ->take(200)
+            ->get(['id', 'invoice_number', 'sale_date']);
 
-        return view('reports.profit', compact('totalRevenue', 'totalCost', 'totalProfit', 'totalExpenses', 'netProfit', 'warehouses'));
+        return view('reports.profit', compact(
+            'rows',
+            'groupedRows',
+            'groupBy',
+            'totalRevenue',
+            'totalCost',
+            'totalProfit',
+            'totalExpenses',
+            'netProfit',
+            'grossMargin',
+            'totalQty',
+            'totalItemsCount',
+            'uniqueSalesCount',
+            'warehouses',
+            'categories',
+            'products',
+            'customers',
+            'suppliers',
+            'recentSales'
+        ));
     }
 
     public function stock(Request $request)
     {
-        $query = Product::with(['category', 'brand', 'warehouseStock.warehouse']);
+        $query = Product::with(['category', 'brand', 'warehouseStock.warehouse', 'activeVariants']);
 
         if ($request->filled('search')) {
             $s = $request->search;
@@ -160,6 +414,108 @@ class ReportController extends Controller
         $categories = Expense::distinct('category')->pluck('category');
 
         return view('reports.expenses', compact('expenses', 'totalExpenses', 'categoryTotals', 'categories'));
+    }
+
+    public function purchaseTransit(Request $request)
+    {
+        $transit = app(PurchaseTransitService::class);
+
+        $base = Purchase::with(['supplier', 'warehouse', 'items.product', 'items.variant', 'bilties'])
+            ->where('is_cancelled', false);
+
+        if ($request->filled('supplier_id')) {
+            $base->where('supplier_id', $request->supplier_id);
+        }
+        if ($request->filled('status')) {
+            $base->where('status', $request->status);
+        }
+        if ($request->filled('transport_company')) {
+            $company = $request->transport_company;
+            $base->whereHas('bilties', fn ($b) => $b->where('transport_company', 'like', '%' . $company . '%'));
+        }
+        if ($request->filled('from')) {
+            $base->whereDate('purchase_date', '>=', $request->from);
+        }
+        if ($request->filled('to')) {
+            $base->whereDate('purchase_date', '<=', $request->to);
+        }
+
+        $purchases = $base->latest('purchase_date')->latest('id')->get();
+
+        $rows = $purchases->map(fn ($purchase) => [
+            'purchase' => $purchase,
+            'totals' => $transit->totals($purchase),
+        ]);
+
+        $biltyQuery = Bilty::with(['purchases.supplier', 'purchases.items']);
+        if ($request->filled('transport_company')) {
+            $biltyQuery->where('transport_company', 'like', '%' . $request->transport_company . '%');
+        }
+        if ($request->filled('supplier_id')) {
+            $biltyQuery->whereHas('purchases', fn ($p) => $p->where('supplier_id', $request->supplier_id));
+        }
+        if ($request->filled('from')) {
+            $biltyQuery->whereDate('dispatch_date', '>=', $request->from);
+        }
+        if ($request->filled('to')) {
+            $biltyQuery->whereDate('dispatch_date', '<=', $request->to);
+        }
+        $bilties = $biltyQuery->latest('dispatch_date')->get();
+
+        $receiptQuery = GoodsReceipt::with(['purchase.supplier', 'bilty', 'items.product', 'items.variant']);
+        if ($request->filled('from')) {
+            $receiptQuery->whereDate('receipt_date', '>=', $request->from);
+        }
+        if ($request->filled('to')) {
+            $receiptQuery->whereDate('receipt_date', '<=', $request->to);
+        }
+        $receipts = $receiptQuery->latest('receipt_date')->get();
+
+        $damagedLines = GoodsReceiptItem::with(['product', 'variant', 'receipt.purchase.supplier'])
+            ->where('damaged_quantity', '>', 0)
+            ->when($request->filled('from'), fn ($q) => $q->whereHas('receipt', fn ($r) => $r->whereDate('receipt_date', '>=', $request->from)))
+            ->when($request->filled('to'), fn ($q) => $q->whereHas('receipt', fn ($r) => $r->whereDate('receipt_date', '<=', $request->to)))
+            ->get();
+
+        $shortLines = GoodsReceiptItem::with(['product', 'variant', 'receipt.purchase.supplier'])
+            ->where('short_quantity', '>', 0)
+            ->when($request->filled('from'), fn ($q) => $q->whereHas('receipt', fn ($r) => $r->whereDate('receipt_date', '>=', $request->from)))
+            ->when($request->filled('to'), fn ($q) => $q->whereHas('receipt', fn ($r) => $r->whereDate('receipt_date', '<=', $request->to)))
+            ->get();
+
+        $transportByCompany = $bilties->groupBy(fn ($b) => $b->transport_company ?: 'Unspecified')
+            ->map(fn ($group) => [
+                'bilty_count' => $group->count(),
+                'transport' => $group->sum(fn ($b) => (float) $b->transport_charges),
+                'bilty' => $group->sum(fn ($b) => (float) $b->bilty_charges),
+                'other' => $group->sum(fn ($b) => (float) $b->other_charges),
+                'total' => $group->sum(fn ($b) => $b->total_charges),
+            ]);
+
+        $pendingBySupplier = $rows->filter(fn ($r) => $r['totals']['pending'] > 0)
+            ->groupBy(fn ($r) => $r['purchase']->supplier->name ?? 'Unknown Supplier')
+            ->map(fn ($group) => [
+                'purchases' => $group->count(),
+                'pending' => $group->sum(fn ($r) => $r['totals']['pending']),
+                'in_transit' => $group->sum(fn ($r) => $r['totals']['in_transit']),
+            ]);
+
+        $summary = [
+            'in_transit' => $purchases->where('status', PurchaseTransitService::STATUS_IN_TRANSIT)->count(),
+            'awaiting' => $purchases->where('status', PurchaseTransitService::STATUS_AWAITING_DISPATCH)->count(),
+            'partial' => $purchases->where('status', PurchaseTransitService::STATUS_PARTIALLY_RECEIVED)->count(),
+            'received' => $purchases->where('status', PurchaseTransitService::STATUS_RECEIVED)->count(),
+            'pending_qty' => $rows->sum(fn ($r) => $r['totals']['pending']),
+            'transport_total' => $bilties->sum(fn ($b) => $b->total_charges),
+        ];
+
+        $suppliers = Supplier::orderBy('name')->get();
+        $transportCompanies = Bilty::whereNotNull('transport_company')->distinct()->orderBy('transport_company')->pluck('transport_company');
+
+        return view('reports.purchase_transit', compact(
+            'rows', 'bilties', 'receipts', 'damagedLines', 'shortLines',
+            'transportByCompany', 'pendingBySupplier', 'summary', 'suppliers', 'transportCompanies'
+        ));
     }
 
     public function purchases(Request $request)

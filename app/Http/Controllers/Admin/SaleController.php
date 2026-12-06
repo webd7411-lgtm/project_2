@@ -14,7 +14,9 @@ use App\Models\Account;
 use App\Models\FinanceTransaction;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Models\ProductVariant;
 use App\Models\Setting;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -22,8 +24,12 @@ use Illuminate\Support\Facades\Hash;
 
 class SaleController extends Controller
 {
-    public function __construct()
+    protected InventoryService $inventory;
+
+    public function __construct(InventoryService $inventory)
     {
+        $this->inventory = $inventory;
+
         $this->middleware('permission:sales.view')->only(['index', 'show', 'invoice']);
         $this->middleware('permission:sales.create')->only(['pos', 'store']);
         $this->middleware('permission:sales.edit')->only(['edit', 'update']);
@@ -37,7 +43,7 @@ class SaleController extends Controller
 
     public function pos()
     {
-        $products = Product::where('quantity', '>', 0)->with(['category', 'brand', 'warehouseStock'])->get();
+        $products = Product::where('quantity', '>', 0)->with(['category', 'brand', 'warehouseStock', 'activeVariants'])->get();
         $customers = Customer::all();
         $warehouses = Warehouse::where('status', true)->get();
         $categories = Category::withCount('products')->get();
@@ -64,13 +70,14 @@ class SaleController extends Controller
             'payment_status' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
+            'items.*.variant_id' => 'nullable|exists:product_variants,id',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
             'items.*.price' => 'required|numeric|min:0',
             'items.*.total' => 'required|numeric|min:0',
         ]);
 
-        $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5));
+        $invoiceNumber = \App\Services\CodeGenerator::next('sales', 'invoice_number', 'INV');
         $saleId = null;
 
         $shopWarehouse = Warehouse::getShopWarehouse();
@@ -90,6 +97,7 @@ class SaleController extends Controller
             }
         }
 
+        try {
         DB::transaction(function () use ($request, $invoiceNumber, &$saleId, $warehouseId, $paymentStatus) {
             // Find software payment account
             $account = null;
@@ -139,21 +147,12 @@ class SaleController extends Controller
             }
 
             foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                $unit = $item['unit'] ?? ($product->unit ?: 'pc');
-                $unitQty = (float) $item['quantity'];
-
-                // Check if sold as sub-unit (e.g. Set, Carton)
-                $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
-                $baseQtyDeducted = $isSubUnit ? ($unitQty * (float)$product->conversion_factor) : $unitQty;
-
-                if ($product->quantity < $baseQtyDeducted) {
-                    throw new \Exception("Insufficient stock for product: {$product->name}. Required: {$baseQtyDeducted} {$product->unit}, Available: {$product->quantity} {$product->unit}");
-                }
+                [$product, $variant, $unit, $unitQty, $baseQtyDeducted, $isSubUnit] = $this->resolveLine($item);
 
                 SaleItem::create([
                     'sale_id' => $sale->id,
-                    'product_id' => $item['product_id'],
+                    'product_id' => $product->id,
+                    'variant_id' => $variant?->id,
                     'quantity' => $baseQtyDeducted,
                     'unit' => $unit,
                     'unit_quantity' => $unitQty,
@@ -163,21 +162,12 @@ class SaleController extends Controller
                     'total' => $item['total'],
                 ]);
 
-                $product->decrement('quantity', $baseQtyDeducted);
-
-                if ($warehouseId) {
-                    $ws = WarehouseStock::firstOrCreate(
-                        ['warehouse_id' => $warehouseId, 'product_id' => $item['product_id']],
-                        ['quantity' => 0]
-                    );
-                    $ws->decrement('quantity', $baseQtyDeducted);
-                }
-
-                StockAdjustment::create([
-                    'product_id' => $item['product_id'],
+                $this->inventory->change($product, -$baseQtyDeducted, [
                     'warehouse_id' => $warehouseId,
+                    'variant_id' => $variant?->id,
                     'type' => 'Sale',
-                    'quantity_change' => -$baseQtyDeducted,
+                    'reference_number' => $invoiceNumber,
+                    'unit' => $unit,
                     'reason' => 'Sale #' . $invoiceNumber . ($isSubUnit ? " ({$unitQty} {$unit} = {$baseQtyDeducted} {$product->unit})" : ''),
                 ]);
             }
@@ -189,6 +179,12 @@ class SaleController extends Controller
 
             $saleId = $sale->id;
         });
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         return response()->json([
             'success' => true,
@@ -200,13 +196,13 @@ class SaleController extends Controller
 
     public function show(Sale $sale)
     {
-        $sale->load(['customer', 'warehouse', 'items.product']);
+        $sale->load(['customer', 'warehouse', 'items.product', 'items.variant']);
         return view('sales.show', compact('sale'));
     }
 
     public function invoice(Sale $sale)
     {
-        $sale->load(['customer', 'warehouse', 'items.product']);
+        $sale->load(['customer', 'warehouse', 'items.product', 'items.variant']);
         return view('sales.invoice', compact('sale'));
     }
 
@@ -216,7 +212,7 @@ class SaleController extends Controller
         $customers = Customer::orderBy('name')->get();
         $warehouses = Warehouse::where('status', true)->orderBy('name')->get();
         $accounts = Account::where('is_active', true)->orderBy('name')->get();
-        $products = Product::with(['category', 'brand'])->orderBy('name')->get();
+        $products = Product::with(['category', 'brand', 'activeVariants'])->orderBy('name')->get();
 
         return view('sales.edit', compact('sale', 'customers', 'warehouses', 'accounts', 'products'));
     }
@@ -235,6 +231,7 @@ class SaleController extends Controller
             'paid_amount' => 'required|numeric|min:0',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
+            'items.*.variant_id' => 'nullable|exists:product_variants,id',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
             'items.*.price' => 'required|numeric|min:0',
@@ -243,17 +240,19 @@ class SaleController extends Controller
 
         DB::transaction(function () use ($request, $sale) {
             // 1. REVERT PREVIOUS EFFECTS:
-            // a) Return previous stock
+            // a) Return previous stock to the exact product/variant it came from
             foreach ($sale->items as $oldItem) {
                 $oldProduct = Product::find($oldItem->product_id);
                 if ($oldProduct) {
-                    $oldProduct->increment('quantity', $oldItem->quantity);
-                }
-                if ($sale->warehouse_id) {
-                    WarehouseStock::updateOrCreate(
-                        ['warehouse_id' => $sale->warehouse_id, 'product_id' => $oldItem->product_id],
-                        ['quantity' => DB::raw('quantity + ' . $oldItem->quantity)]
-                    );
+                    $this->inventory->change($oldProduct, (float) $oldItem->quantity, [
+                        'warehouse_id' => $sale->warehouse_id,
+                        'variant_id' => $oldItem->variant_id,
+                        'type' => 'Sale Reversal',
+                        'reference_number' => $sale->invoice_number,
+                        'unit' => $oldItem->unit ?: ($oldProduct->unit ?: 'pc'),
+                        'allow_negative' => true,
+                        'reason' => 'Sale #' . $sale->invoice_number . ' (reversed for edit)',
+                    ]);
                 }
             }
             StockAdjustment::where('reason', 'like', 'Sale #' . $sale->invoice_number . '%')->delete();
@@ -342,20 +341,12 @@ class SaleController extends Controller
 
             // Deduct new items from stock
             foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                $unit = $item['unit'] ?? ($product->unit ?: 'pc');
-                $unitQty = (float) $item['quantity'];
-
-                $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
-                $baseQtyDeducted = $isSubUnit ? ($unitQty * (float)$product->conversion_factor) : $unitQty;
-
-                if ($product->quantity < $baseQtyDeducted) {
-                    throw new \Exception("Insufficient stock for product: {$product->name}. Required: {$baseQtyDeducted} {$product->unit}, Available: {$product->quantity} {$product->unit}");
-                }
+                [$product, $variant, $unit, $unitQty, $baseQtyDeducted, $isSubUnit] = $this->resolveLine($item);
 
                 SaleItem::create([
                     'sale_id' => $sale->id,
-                    'product_id' => $item['product_id'],
+                    'product_id' => $product->id,
+                    'variant_id' => $variant?->id,
                     'quantity' => $baseQtyDeducted,
                     'unit' => $unit,
                     'unit_quantity' => $unitQty,
@@ -365,21 +356,12 @@ class SaleController extends Controller
                     'total' => $item['total'],
                 ]);
 
-                $product->decrement('quantity', $baseQtyDeducted);
-
-                if ($warehouseId) {
-                    $ws = WarehouseStock::firstOrCreate(
-                        ['warehouse_id' => $warehouseId, 'product_id' => $item['product_id']],
-                        ['quantity' => 0]
-                    );
-                    $ws->decrement('quantity', $baseQtyDeducted);
-                }
-
-                StockAdjustment::create([
-                    'product_id' => $item['product_id'],
+                $this->inventory->change($product, -$baseQtyDeducted, [
                     'warehouse_id' => $warehouseId,
+                    'variant_id' => $variant?->id,
                     'type' => 'Sale',
-                    'quantity_change' => -$baseQtyDeducted,
+                    'reference_number' => $sale->invoice_number,
+                    'unit' => $unit,
                     'reason' => 'Sale #' . $sale->invoice_number . ' (Updated)',
                 ]);
             }
@@ -440,25 +422,20 @@ class SaleController extends Controller
                 }
             }
 
-            // 3. Restore stock and record stock adjustment
+            // 3. Restore stock to the exact product/variant sold
             foreach ($sale->items as $item) {
                 $product = Product::find($item->product_id);
                 if ($product) {
-                    $product->increment('quantity', $item->quantity);
+                    $this->inventory->change($product, (float) $item->quantity, [
+                        'warehouse_id' => $sale->warehouse_id,
+                        'variant_id' => $item->variant_id,
+                        'type' => 'Sale Return',
+                        'reference_number' => $sale->invoice_number,
+                        'unit' => $item->unit ?: ($product->unit ?: 'pc'),
+                        'allow_negative' => true,
+                        'reason' => 'Sale #' . $sale->invoice_number . ' Cancelled: ' . $request->cancellation_reason,
+                    ]);
                 }
-                if ($sale->warehouse_id) {
-                    WarehouseStock::updateOrCreate(
-                        ['warehouse_id' => $sale->warehouse_id, 'product_id' => $item->product_id],
-                        ['quantity' => DB::raw('quantity + ' . $item->quantity)]
-                    );
-                }
-                StockAdjustment::create([
-                    'product_id' => $item->product_id,
-                    'warehouse_id' => $sale->warehouse_id,
-                    'type' => 'Stock In',
-                    'quantity_change' => $item->quantity,
-                    'reason' => 'Sale #' . $sale->invoice_number . ' Cancelled: ' . $request->cancellation_reason,
-                ]);
             }
 
             // 4. Mark Sale as CANCELLED (Preserve record for audit trail - Plan 3)
@@ -506,6 +483,32 @@ class SaleController extends Controller
         return false;
     }
 
+    /**
+     * Resolve a sale line into product, optional volume, unit and base quantity.
+     *
+     * @return array{0:Product,1:?ProductVariant,2:string,3:float,4:float,5:bool}
+     */
+    protected function resolveLine(array $item): array
+    {
+        $product = Product::findOrFail($item['product_id']);
+        $unit = $item['unit'] ?? ($product->unit ?: 'pc');
+        $unitQty = (float) $item['quantity'];
+
+        if ($product->isVolume()) {
+            $variant = ProductVariant::where('product_id', $product->id)->find($item['variant_id'] ?? null);
+            if (!$variant) {
+                throw new \RuntimeException("Please select a volume for {$product->name}.");
+            }
+            $unit = $product->unit ?: 'pc';
+            return [$product, $variant, $unit, $unitQty, $unitQty, false];
+        }
+
+        $isSubUnit = (!empty($product->sub_unit) && strtolower($unit) === strtolower($product->sub_unit) && $product->conversion_factor > 0);
+        $baseQty = $isSubUnit ? ($unitQty * (float) $product->conversion_factor) : $unitQty;
+
+        return [$product, null, $unit, $unitQty, $baseQty, $isSubUnit];
+    }
+
     public function heldSales()
     {
         $sales = Sale::where('is_held', true)->with('items.product')->get();
@@ -519,7 +522,7 @@ class SaleController extends Controller
             'hold_reference' => 'nullable|string',
         ]);
         $sale = Sale::create([
-            'invoice_number' => 'HLD-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5)),
+            'invoice_number' => \App\Services\CodeGenerator::next('sales', 'invoice_number', 'HLD'),
             'sale_date' => now()->toDateString(),
             'subtotal' => 0,
             'total' => 0,

@@ -30,6 +30,10 @@
                         <input type="text" name="purchase_number" class="form-control" value="{{ $purchase->purchase_number }}" readonly>
                     </div>
                     <div class="col-md-3 mb-3">
+                        <label class="form-label">Supplier Invoice #</label>
+                        <input type="text" name="supplier_invoice_no" class="form-control" value="{{ old('supplier_invoice_no', $purchase->supplier_invoice_no) }}">
+                    </div>
+                    <div class="col-md-3 mb-3">
                         <label class="form-label">Supplier <span class="text-danger">*</span></label>
                         <select name="supplier_id" id="supplier_id" class="form-select" required>
                             <option value="">Select Supplier</option>
@@ -77,11 +81,14 @@
                                                     data-sub-unit="{{ $p->sub_unit ?: '' }}"
                                                     data-factor="{{ (float)($p->conversion_factor ?: 1) }}"
                                                     data-base-price="{{ (float)$p->purchase_price }}"
+                                                    data-product-type="{{ $p->product_type ?? 'normal' }}"
+                                                    data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'purchase_price' => (float) $v->purchase_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-sub-cost="{{ (float)($p->sub_unit_purchase_price ?: ($p->purchase_price * ($p->conversion_factor ?: 1))) }}">
                                                 {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <select name="items[{{ $idx }}][variant_id]" class="form-select form-select-sm variant-select mt-1" data-selected-variant="{{ $pItem->variant_id }}" style="{{ $currProd && $currProd->isVolume() ? '' : 'display:none;' }}"></select>
                                 </div>
                                 <div class="col-md-2">
                                     <label class="form-label small mb-1 fw-bold">Unit <span class="text-danger">*</span></label>
@@ -120,11 +127,14 @@
                                                     data-sub-unit="{{ $p->sub_unit ?: '' }}"
                                                     data-factor="{{ (float)($p->conversion_factor ?: 1) }}"
                                                     data-base-price="{{ (float)$p->purchase_price }}"
+                                                    data-product-type="{{ $p->product_type ?? 'normal' }}"
+                                                    data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'purchase_price' => (float) $v->purchase_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-sub-cost="{{ (float)($p->sub_unit_purchase_price ?: ($p->purchase_price * ($p->conversion_factor ?: 1))) }}">
                                                 {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <select name="items[0][variant_id]" class="form-select form-select-sm variant-select mt-1" style="display:none;"></select>
                                 </div>
                                 <div class="col-md-2">
                                     <label class="form-label small mb-1 fw-bold">Unit <span class="text-danger">*</span></label>
@@ -161,6 +171,10 @@
                                 <div class="d-flex justify-content-between mb-2 fs-5">
                                     <strong>Total Bill:</strong>
                                     <strong class="text-primary">Rs. <span id="totalCost">{{ number_format($purchase->total_cost, 2) }}</span></strong>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Bill Discount (Rs)</label>
+                                    <input type="number" step="0.01" min="0" name="discount" id="purchase_discount" class="form-control" value="{{ old('discount', $purchase->discount) }}">
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label small fw-bold">Paid Amount (Rs)</label>
@@ -220,8 +234,12 @@
             total += rowTotal;
         });
 
-        document.getElementById('totalCost').textContent = total.toFixed(2);
-        document.getElementById('totalCostInput').value = total.toFixed(2);
+        var discountEl = document.getElementById('purchase_discount');
+        var billDiscount = discountEl ? (parseFloat(discountEl.value) || 0) : 0;
+        var payable = Math.max(0, total - billDiscount);
+        document.getElementById('totalCost').textContent = payable.toFixed(2);
+        document.getElementById('totalCostInput').value = payable.toFixed(2);
+        total = payable;
 
         var paid = parseFloat(paidAmount.value) || 0;
         if (paid >= total && total > 0) {
@@ -233,10 +251,37 @@
         }
     }
 
+    function updateVariantOptions(row, preselectedVariant) {
+        var productSelect = row.querySelector('.product-select');
+        var variantSelect = row.querySelector('.variant-select');
+        if (!variantSelect) return;
+
+        var opt = productSelect.options[productSelect.selectedIndex];
+        var variants = [];
+        if (opt && opt.value && opt.dataset.variants) {
+            try { variants = JSON.parse(opt.dataset.variants) || []; } catch (e) { variants = []; }
+        }
+
+        if (opt && opt.value && opt.dataset.productType === 'volume') {
+            var html = '<option value="">Select Volume</option>';
+            variants.forEach(function(v) {
+                var sel = (preselectedVariant && String(preselectedVariant) === String(v.id)) ? 'selected' : '';
+                html += `<option value="${v.id}" data-purchase-price="${v.purchase_price}" ${sel}>${v.name} (Stock: ${v.quantity})</option>`;
+            });
+            variantSelect.innerHTML = html;
+            variantSelect.style.display = '';
+        } else {
+            variantSelect.innerHTML = '';
+            variantSelect.style.display = 'none';
+        }
+    }
+
     function updateUnitOptions(row, preselectedUnit) {
         var productSelect = row.querySelector('.product-select');
         var unitSelect = row.querySelector('.unit-select');
         var opt = productSelect.options[productSelect.selectedIndex];
+
+        updateVariantOptions(row);
 
         unitSelect.innerHTML = '';
         if (!opt || !opt.value) {
@@ -247,13 +292,14 @@
         var baseUnit = opt.dataset.baseUnit || 'pc';
         var subUnit = opt.dataset.subUnit || '';
         var factor = parseFloat(opt.dataset.factor) || 1;
+        var isVolume = opt.dataset.productType === 'volume';
 
         var baseOpt = document.createElement('option');
         baseOpt.value = baseUnit;
         baseOpt.textContent = baseUnit.toUpperCase() + ' (Base)';
         unitSelect.appendChild(baseOpt);
 
-        if (subUnit && subUnit.toLowerCase() !== baseUnit.toLowerCase()) {
+        if (!isVolume && subUnit && subUnit.toLowerCase() !== baseUnit.toLowerCase()) {
             var subOpt = document.createElement('option');
             subOpt.value = subUnit;
             subOpt.textContent = subUnit.toUpperCase() + ' (' + factor + ' ' + baseUnit + ')';
@@ -314,6 +360,18 @@
             calculateTotal();
         });
 
+        var variantSelectEl = row.querySelector('.variant-select');
+        if (variantSelectEl) {
+            variantSelectEl.addEventListener('change', function() {
+                var chosen = this.options[this.selectedIndex];
+                if (chosen && chosen.value) {
+                    var price = parseFloat(chosen.getAttribute('data-purchase-price')) || 0;
+                    if (price > 0) costInput.value = price.toFixed(2);
+                }
+                calculateTotal();
+            });
+        }
+
         unitSelect.addEventListener('change', function() {
             var opt = productSelect.options[productSelect.selectedIndex];
             if (opt && opt.value) {
@@ -367,8 +425,11 @@
     var existingRows = itemsContainer.querySelectorAll('.item-row');
     existingRows.forEach(function(row) {
         var unitSelect = row.querySelector('.unit-select');
+        var variantSelect = row.querySelector('.variant-select');
         var preselected = unitSelect ? (unitSelect.dataset.selected || unitSelect.value) : '';
+        var preselectedVariant = variantSelect ? variantSelect.dataset.selectedVariant : null;
         updateUnitOptions(row, preselected);
+        if (variantSelect) updateVariantOptions(row, preselectedVariant);
         updateRowPreview(row);
         bindRowEvents(row);
     });
@@ -387,6 +448,13 @@
 
         select.name = 'items[' + itemIndex + '][product_id]';
         select.selectedIndex = 0;
+        var variantSelect = newRow.querySelector('.variant-select');
+        if (variantSelect) {
+            variantSelect.name = 'items[' + itemIndex + '][variant_id]';
+            variantSelect.removeAttribute('data-selected-variant');
+            variantSelect.innerHTML = '';
+            variantSelect.style.display = 'none';
+        }
         unitSelect.name = 'items[' + itemIndex + '][unit]';
         unitSelect.removeAttribute('data-selected');
         unitSelect.innerHTML = '<option value="pc">Piece (pc)</option>';
@@ -405,6 +473,9 @@
     });
 
     paidAmount.addEventListener('input', calculateTotal);
+    var discountField = document.getElementById('purchase_discount');
+    if (discountField) discountField.addEventListener('input', calculateTotal);
+    calculateTotal();
 })();
 </script>
 @endpush

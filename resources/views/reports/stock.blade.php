@@ -222,6 +222,11 @@
                                 <td class="ps-3 text-muted small">{{ $index + 1 }}</td>
                                 <td>
                                     <div class="fw-semibold text-dark">{{ $product->name }}</div>
+                                    @if($product->isSet())
+                                        <span class="badge badge-soft-info">Set: 1 {{ $product->sub_unit ?: 'Set' }} = {{ $product->conversion_factor + 0 }} {{ $product->unit ?: 'pc' }}</span>
+                                    @elseif($product->isVolume())
+                                        <span class="badge badge-soft-primary">Volume-Based</span>
+                                    @endif
                                     @if($product->fabric || $product->color)
                                         <small class="text-muted">{{ $product->fabric }} {{ $product->color ? '• ' . $product->color : '' }}</small>
                                     @endif
@@ -253,6 +258,20 @@
                                     <span class="fw-bold fs-6 {{ $displayQty <= 0 ? 'text-danger' : ($displayQty <= $product->min_stock_alert ? 'text-warning' : 'text-success') }}">
                                         {{ number_format($displayQty) }} <small class="text-muted fw-normal" style="font-size: 0.72rem;">{{ $product->unit ?: 'pc' }}</small>
                                     </span>
+                                    @if($product->isSet() && $product->conversion_factor > 1)
+                                        @php
+                                            $setQty = (int) floor($displayQty / $product->conversion_factor);
+                                            $looseQty = round($displayQty - ($setQty * $product->conversion_factor), 2);
+                                        @endphp
+                                        <div class="text-muted" style="font-size: 0.7rem;">{{ $setQty }} {{ $product->sub_unit ?: 'Set' }} + {{ $looseQty }} loose</div>
+                                    @endif
+                                    @if($product->isVolume())
+                                        <div class="mt-1">
+                                            @foreach($product->activeVariants as $v)
+                                                <div class="text-muted" style="font-size: 0.7rem;">{{ $v->name }}: <strong>{{ $v->quantity + 0 }}</strong></div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="text-center text-muted small">{{ $product->min_stock_alert }}</td>
                                 <td class="text-end fw-semibold small">Rs. {{ number_format($costValuation, 2) }}</td>
@@ -372,7 +391,10 @@
                         </table>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-end">
+                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <a href="#" id="modalFullDetailsLink" class="btn btn-outline-primary btn-sm px-3">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Full Product Details
+                    </a>
                     <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
@@ -408,6 +430,7 @@ document.addEventListener('DOMContentLoaded', function () {
             barcodeEl.textContent = '...';
             costEl.textContent = '...';
             priceEl.textContent = '...';
+            if (fullLinkEl) fullLinkEl.href = '#';
             whContainer.classList.add('d-none');
             whBadges.innerHTML = '';
             tableBody.innerHTML = `
@@ -433,7 +456,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     barcodeEl.textContent = p.barcode || 'N/A';
                     costEl.textContent = `Rs. ${Number(p.purchase_price).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
                     priceEl.textContent = `Rs. ${Number(p.selling_price).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
-                    fullLinkEl.href = p.show_url;
+                    if (fullLinkEl && p.show_url) {
+                        fullLinkEl.href = p.show_url;
+                    }
 
                     // Warehouse breakdown
                     if (data.warehouse_stock && data.warehouse_stock.length > 0) {
@@ -479,6 +504,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 })
                 .catch(err => {
+                    console.error('Stock history load error:', err);
                     tableBody.innerHTML = `
                         <tr>
                             <td colspan="5" class="text-center py-4 text-danger">

@@ -11,7 +11,7 @@
                 @if(!$sale->is_cancelled)
                     <a href="{{ route('admin.sales.edit', $sale) }}" class="btn btn-warning btn-sm"><i class="bi bi-pencil-square"></i> Edit Sale</a>
                 @endif
-                <a href="{{ route('admin.sales.invoice', $sale) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="bi bi-printer"></i> Print</a>
+                <a href="{{ route('admin.sales.invoice', $sale) }}" data-print-inline="true" class="btn btn-secondary btn-sm"><i class="bi bi-printer"></i> Print</a>
                 <a href="{{ route('admin.sales.index') }}" class="btn btn-outline-secondary btn-sm">Back</a>
             </div>
         </div>
@@ -57,6 +57,9 @@
                     <tr>
                         <td>
                             {{ $item->product->name ?? 'Deleted' }}
+                            @if($item->variant)
+                                <small class="badge bg-primary bg-opacity-10 text-primary border ms-1">{{ $item->variant->name }}</small>
+                            @endif
                             @if(!empty($item->unit) && !empty($item->base_quantity) && $item->base_quantity != $item->unit_quantity)
                                 <small class="text-muted d-block">Deducted: {{ $item->base_quantity + 0 }} {{ $item->product->unit ?? 'pc' }}</small>
                             @endif

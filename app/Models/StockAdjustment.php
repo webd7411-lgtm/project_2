@@ -9,7 +9,24 @@ class StockAdjustment extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['product_id', 'warehouse_id', 'type', 'quantity_change', 'reason'];
+    protected $fillable = [
+        'product_id',
+        'variant_id',
+        'warehouse_id',
+        'type',
+        'reference_number',
+        'quantity_change',
+        'unit',
+        'previous_stock',
+        'new_stock',
+        'reason',
+    ];
+
+    protected $casts = [
+        'quantity_change' => 'decimal:2',
+        'previous_stock' => 'decimal:2',
+        'new_stock' => 'decimal:2',
+    ];
 
     public function product()
     {
@@ -19,5 +36,10 @@ class StockAdjustment extends Model
     public function warehouse()
     {
         return $this->belongsTo(Warehouse::class);
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'variant_id');
     }
 }
