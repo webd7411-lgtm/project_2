@@ -11,6 +11,9 @@ class Sale extends Model
 
     protected $fillable = [
         'invoice_number',
+        'channel',
+        'ecom_order_id',
+        'website_reference',
         'customer_id',
         'warehouse_id',
         'sale_date',
@@ -44,6 +47,11 @@ class Sale extends Model
     public function account()
     {
         return $this->belongsTo(Account::class);
+    }
+
+    public function ecomOrder()
+    {
+        return $this->belongsTo(EcomOrder::class, 'ecom_order_id');
     }
 
     public function customer()

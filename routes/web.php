@@ -28,10 +28,6 @@ use App\Http\Controllers\Admin\AiManagementController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect()->route('login');
-});
-
 // Auth routes (login, register, password reset, logout)
 require __DIR__.'/auth.php';
 
@@ -184,3 +180,6 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 Route::middleware(['auth'])->get('/dashboard', function () {
     return redirect()->route('admin.dashboard');
 });
+
+// Public storefront + e-commerce management + /software entry point
+require __DIR__.'/ecommerce.php';

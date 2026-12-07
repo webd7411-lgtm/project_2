@@ -30,16 +30,20 @@ class AiActionService
 
     protected AiPermissionService $aiPermissions;
 
+    protected AiExtendedActionService $extended;
+
     public function __construct(
         CustomerPaymentService $payments,
         ExpenseService $expenses,
         InventoryService $inventory,
-        ?AiPermissionService $aiPermissions = null
+        ?AiPermissionService $aiPermissions = null,
+        ?AiExtendedActionService $extended = null
     ) {
         $this->payments      = $payments;
         $this->expenses      = $expenses;
         $this->inventory     = $inventory;
         $this->aiPermissions = $aiPermissions ?? app(AiPermissionService::class);
+        $this->extended      = $extended ?? app(AiExtendedActionService::class);
     }
 
     /**
@@ -76,11 +80,15 @@ class AiActionService
         $definition = $this->definitions()[$action] ?? null;
 
         if (! $definition) {
-            throw new \RuntimeException('Ye kaam AI support nahi karta. Sirf payment jama, expense, stock adjustment aur slip print ho sakta hai.');
+            throw new \RuntimeException('Ye kaam AI support nahi karta. Sirf enabled actions kaam kar sakti hain.');
         }
 
         if (! $this->allowed($user, $action, $definition['permissions'])) {
             throw new \RuntimeException('AI ko is kaam ki ijazat nahi hai (AI permissions ya user role check karein).');
+        }
+
+        if (array_key_exists($action, $this->extended->definitions())) {
+            return $this->extended->prepare($action, $args);
         }
 
         return match ($action) {
@@ -88,6 +96,7 @@ class AiActionService
             'add_expense'       => $this->prepareExpense($args),
             'stock_adjustment'  => $this->prepareStockAdjustment($args),
             'print_slip'        => $this->preparePrintSlip($args),
+            default             => throw new \RuntimeException('Ye kaam AI support nahi karta.'),
         };
     }
 
@@ -111,11 +120,14 @@ class AiActionService
 
         $payload = $proposal->payload;
 
-        $result = match ($proposal->type) {
-            'customer_payment' => $this->executeCustomerPayment($payload, $user),
-            'add_expense'      => $this->executeExpense($payload, $user),
-            'stock_adjustment' => $this->executeStockAdjustment($payload, $user),
-        };
+        $result = array_key_exists($proposal->type, $this->extended->definitions())
+            ? $this->extended->execute($proposal->type, $payload, $user)
+            : match ($proposal->type) {
+                'customer_payment' => $this->executeCustomerPayment($payload, $user),
+                'add_expense'      => $this->executeExpense($payload, $user),
+                'stock_adjustment' => $this->executeStockAdjustment($payload, $user),
+                default            => throw new \RuntimeException('Ye action ab support nahi karta.'),
+            };
 
         AuditLog::record('AI Action', 'Confirmed ' . $proposal->type . ' via AI assistant (proposal #' . $proposal->id . '): ' . $result['message']);
 
@@ -127,6 +139,11 @@ class AiActionService
     // ---------------------------------------------------------------------
 
     protected function definitions(): array
+    {
+        return array_merge($this->coreDefinitions(), $this->extended->definitions());
+    }
+
+    protected function coreDefinitions(): array
     {
         return [
             'customer_payment' => [
@@ -408,7 +425,7 @@ class AiActionService
     {
         return [
             'reply'       => 'Invoice #' . $sale->invoice_number . ' — ' . $this->money((float) $sale->total)
-                . ' (' . optional($sale->sale_date)->format('d M Y') . ')',
+                . ' (' . \Carbon\Carbon::parse($sale->sale_date)->format('d M Y') . ')',
             'print_url'   => route('admin.sales.invoice', $sale),
             'print_label' => 'Sale invoice kholain / print karein',
         ];

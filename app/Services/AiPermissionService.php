@@ -101,6 +101,104 @@ class AiPermissionService
                 'has_limit'   => false,
                 'default'     => true,
             ],
+            'quick_sale' => [
+                'label'       => 'Quick Sale (Create Sale)',
+                'description' => 'Create a POS sale bill: deduct stock, add cash to the account and record any udhaar.',
+                'icon'        => 'bi-cart-check-fill',
+                'has_limit'   => true,
+                'default'     => true,
+            ],
+            'quick_purchase' => [
+                'label'       => 'Quick Purchase (Create Purchase)',
+                'description' => 'Create a vendor purchase bill (goods stay in transit until a GRN is received).',
+                'icon'        => 'bi-bag-plus-fill',
+                'has_limit'   => true,
+                'default'     => true,
+            ],
+            'vendor_payment' => [
+                'label'       => 'Vendor Payment (Payment Out)',
+                'description' => 'Pay a vendor against their payable balance from a cash/bank account.',
+                'icon'        => 'bi-cash-stack',
+                'has_limit'   => true,
+                'default'     => true,
+            ],
+            'account_transfer' => [
+                'label'       => 'Account Transfer (Cash \u2194 Bank)',
+                'description' => 'Transfer money between two cash/bank accounts.',
+                'icon'        => 'bi-arrow-left-right',
+                'has_limit'   => true,
+                'default'     => true,
+            ],
+            'stock_transfer' => [
+                'label'       => 'Stock Transfer (Warehouse to Warehouse)',
+                'description' => 'Move a product\'s stock from one warehouse to another.',
+                'icon'        => 'bi-box-seam',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'create_customer' => [
+                'label'       => 'Create Customer',
+                'description' => 'Add a new customer record with name, phone and address.',
+                'icon'        => 'bi-person-plus-fill',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'create_supplier' => [
+                'label'       => 'Create Vendor / Supplier',
+                'description' => 'Add a new vendor / supplier record.',
+                'icon'        => 'bi-truck',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'create_product' => [
+                'label'       => 'Create Product',
+                'description' => 'Add a new simple product with prices and optional opening stock.',
+                'icon'        => 'bi-box-fill',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'update_customer' => [
+                'label'       => 'Edit Customer',
+                'description' => 'Change an existing customer\'s name, phone or address.',
+                'icon'        => 'bi-pencil-square',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'update_supplier' => [
+                'label'       => 'Edit Vendor / Supplier',
+                'description' => 'Change an existing vendor\'s name, phone or address.',
+                'icon'        => 'bi-pencil-square',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'update_product' => [
+                'label'       => 'Edit Product (Name / Prices)',
+                'description' => 'Change a product name, selling price, purchase price or low stock alert.',
+                'icon'        => 'bi-pencil-square',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
+            'cancel_sale' => [
+                'label'       => 'Cancel / Void Sale',
+                'description' => 'Void a sale invoice and reverse its stock, udhaar and account payment (admin only).',
+                'icon'        => 'bi-x-octagon-fill',
+                'has_limit'   => false,
+                'default'     => false,
+            ],
+            'cancel_purchase' => [
+                'label'       => 'Cancel / Void Purchase',
+                'description' => 'Void a purchase bill and reverse received stock, payable and payment (admin only).',
+                'icon'        => 'bi-x-octagon-fill',
+                'has_limit'   => false,
+                'default'     => false,
+            ],
+            'delete_expense' => [
+                'label'       => 'Delete Expense',
+                'description' => 'Delete an expense and refund the amount back to its account (admin only).',
+                'icon'        => 'bi-trash3-fill',
+                'has_limit'   => false,
+                'default'     => false,
+            ],
         ];
     }
 
@@ -274,4 +372,5 @@ class AiPermissionService
     {
         return Role::orderBy('name')->get(['id', 'name', 'slug']);
     }
+
 }

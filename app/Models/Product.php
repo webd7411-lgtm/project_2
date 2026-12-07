@@ -43,6 +43,24 @@ class Product extends Model
         'conversion_factor' => 'decimal:2',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (Product $product) {
+            EcomProduct::syncFromProduct($product);
+        });
+
+        static::updated(function (Product $product) {
+            if (!EcomProduct::where('product_id', $product->id)->exists()) {
+                EcomProduct::syncFromProduct($product);
+            }
+        });
+    }
+
+    public function ecomProduct()
+    {
+        return $this->hasOne(EcomProduct::class);
+    }
+
     public function hasSubUnit()
     {
         return !empty($this->sub_unit) && $this->conversion_factor > 1;

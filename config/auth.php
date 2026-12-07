@@ -40,6 +40,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        'ecom' => [
+            'driver' => 'session',
+            'provider' => 'ecom_customers',
+        ],
     ],
 
     /*
@@ -63,6 +68,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => App\Models\User::class,
+        ],
+
+        'ecom_customers' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\EcomCustomer::class,
         ],
 
         // 'users' => [
@@ -94,6 +104,13 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'ecom_customers' => [
+            'provider' => 'ecom_customers',
+            'table' => 'ecom_password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,
         ],

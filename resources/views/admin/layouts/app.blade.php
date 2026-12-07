@@ -253,6 +253,39 @@
                     </li>
                     @endif
 
+                    <!-- 3b. E-Commerce -->
+                    @if(auth()->user()->hasAnyPermission(['sales', 'products', 'settings']))
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.ecommerce*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-shop-window me-1"></i> E-Commerce
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-dark shadow border-0">
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.dashboard') ? 'active' : '' }}" href="{{ route('admin.ecommerce.dashboard') }}"><i class="bi bi-speedometer2 me-2 text-info"></i> Website Overview</a></li>
+                            <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
+                            @if(auth()->user()->hasPermission('sales.view'))
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.orders*') ? 'active' : '' }}" href="{{ route('admin.ecommerce.orders.index') }}"><i class="bi bi-receipt-cutoff me-2 text-warning"></i> Website Orders</a></li>
+                            @endif
+                            @if(auth()->user()->hasPermission('products.view'))
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.products') ? 'active' : '' }}" href="{{ route('admin.ecommerce.products') }}"><i class="bi bi-box-seam me-2 text-success"></i> Product Publishing</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.categories') ? 'active' : '' }}" href="{{ route('admin.ecommerce.categories') }}"><i class="bi bi-tags me-2 text-primary"></i> Website Categories</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.reviews') ? 'active' : '' }}" href="{{ route('admin.ecommerce.reviews') }}"><i class="bi bi-star me-2 text-warning"></i> Product Reviews</a></li>
+                            @endif
+                            @if(auth()->user()->hasPermission('settings.view'))
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.content') ? 'active' : '' }}" href="{{ route('admin.ecommerce.content') }}"><i class="bi bi-layout-text-window me-2 text-info"></i> Homepage & Banners</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.settings') ? 'active' : '' }}" href="{{ route('admin.ecommerce.settings') }}"><i class="bi bi-sliders me-2 text-secondary"></i> Website Settings</a></li>
+                            @endif
+                            @if(auth()->user()->hasPermission('sales.view'))
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.coupons') ? 'active' : '' }}" href="{{ route('admin.ecommerce.coupons') }}"><i class="bi bi-ticket-perforated me-2 text-danger"></i> Coupons & Promotions</a></li>
+                            @endif
+                            @if(auth()->user()->hasPermission('customers.view'))
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.ecommerce.customers*') ? 'active' : '' }}" href="{{ route('admin.ecommerce.customers.index') }}"><i class="bi bi-people me-2 text-success"></i> Website Customers</a></li>
+                            @endif
+                            <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
+                            <li><a class="dropdown-item" href="{{ url('/') }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-2 text-info"></i> View Live Website</a></li>
+                        </ul>
+                    </li>
+                    @endif
+
                     <!-- 4. Purchases (Create, List, Purchase Returns) -->
                     @if(auth()->user()->hasAnyPermission(['purchases', 'returns']))
                     <li class="nav-item dropdown">
@@ -509,6 +542,35 @@
                         <a href="{{ route('admin.returns.sales') }}"><i class="bi bi-arrow-return-left"></i> Sales Return</a>
                     </li>
                     @endif
+                </ul>
+            </li>
+            @endif
+
+            <!-- E-Commerce -->
+            @if(auth()->user()->hasAnyPermission(['sales', 'products', 'settings']))
+            <li class="sidebar-dropdown">
+                <a href="#" aria-expanded="{{ request()->routeIs('admin.ecommerce*') ? 'true' : 'false' }}">
+                    <i class="bi bi-shop-window"></i> E-Commerce <i class="bi bi-chevron-right menu-arrow"></i>
+                </a>
+                <ul class="list-unstyled" style="display: {{ request()->routeIs('admin.ecommerce*') ? 'block' : 'none' }}">
+                    <li class="{{ request()->routeIs('admin.ecommerce.dashboard') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.dashboard') }}"><i class="bi bi-speedometer2"></i> Overview</a></li>
+                    @if(auth()->user()->hasPermission('sales.view'))
+                    <li class="{{ request()->routeIs('admin.ecommerce.orders*') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.orders.index') }}"><i class="bi bi-receipt-cutoff"></i> Website Orders</a></li>
+                    <li class="{{ request()->routeIs('admin.ecommerce.coupons') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.coupons') }}"><i class="bi bi-ticket-perforated"></i> Coupons</a></li>
+                    @endif
+                    @if(auth()->user()->hasPermission('products.view'))
+                    <li class="{{ request()->routeIs('admin.ecommerce.products') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.products') }}"><i class="bi bi-box-seam"></i> Product Publishing</a></li>
+                    <li class="{{ request()->routeIs('admin.ecommerce.categories') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.categories') }}"><i class="bi bi-tags"></i> Website Categories</a></li>
+                    <li class="{{ request()->routeIs('admin.ecommerce.reviews') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.reviews') }}"><i class="bi bi-star"></i> Reviews</a></li>
+                    @endif
+                    @if(auth()->user()->hasPermission('settings.view'))
+                    <li class="{{ request()->routeIs('admin.ecommerce.content') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.content') }}"><i class="bi bi-layout-text-window"></i> Homepage & Banners</a></li>
+                    <li class="{{ request()->routeIs('admin.ecommerce.settings') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.settings') }}"><i class="bi bi-sliders"></i> Website Settings</a></li>
+                    @endif
+                    @if(auth()->user()->hasPermission('customers.view'))
+                    <li class="{{ request()->routeIs('admin.ecommerce.customers*') ? 'active' : '' }}"><a href="{{ route('admin.ecommerce.customers.index') }}"><i class="bi bi-people"></i> Website Customers</a></li>
+                    @endif
+                    <li><a href="{{ url('/') }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> View Website</a></li>
                 </ul>
             </li>
             @endif

@@ -196,6 +196,7 @@ class AiChatController extends Controller
             . 'ask for it in a normal reply instead of calling a tool. '
             . 'A tool call does NOT save anything - the user gets a confirmation card and must press Confirm, '
             . 'so never say the work is done. Keep the text next to a tool call to one short line. '
-            . 'You cannot edit or delete existing records, cancel sales, or change prices.';
+            . 'Only use the tools listed above; never invent another action, and never claim a record was '
+            . 'created, edited, cancelled or deleted unless the tool call succeeded.';
     }
 }

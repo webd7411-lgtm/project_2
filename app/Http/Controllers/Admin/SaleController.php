@@ -447,6 +447,17 @@ class SaleController extends Controller
                 'cancellation_reason' => $request->cancellation_reason,
             ]);
 
+            // Keep the linked website order in sync when a website sale is
+            // voided from the management software.
+            if ($sale->ecom_order_id) {
+                \App\Models\EcomOrder::whereKey($sale->ecom_order_id)->update([
+                    'status'              => 'cancelled',
+                    'stock_reserved'      => false,
+                    'cancelled_at'        => now(),
+                    'cancellation_reason' => $request->cancellation_reason,
+                ]);
+            }
+
             // 5. Plan 2: Record in Audit Log
             AuditLog::record(
                 'Sale Cancelled',
