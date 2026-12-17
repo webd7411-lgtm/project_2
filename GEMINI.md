@@ -14,3 +14,12 @@
 3. **LARAVEL & BLADE ARCHITECTURE:**
    - For backend, database, and cache clearing, use `php artisan` commands only (e.g. `php artisan view:clear`, `php artisan route:clear`, `php artisan migrate`).
    - Rely purely on PHP, Laravel Blade templates, native HTML/CSS/JS, and existing compiled/CDN assets.
+
+## MOBILE-FIRST & PREMIUM RESPONSIVE STANDARD (FOR ALL NEW & EXISTING PAGES)
+
+1. **Always extend `admin.layouts.app`** so `public/css/acp-mobile-premium.css` and `public/js/responsive-premium.js` automatically apply to every new page.
+2. **Use standard Bootstrap `table.table` (with `<thead>` and `<tbody>`)** for all data lists — `responsive-premium.js` automatically converts them into compact 2-column mobile app cards with semantic colors (Green = In/Paid/Profit, Red = Out/Due/Loss, Amber = Partial/Pending, Gold-Navy = Total/Balance, Indigo/Sky = ID/Qty).
+3. **Never add fixed `min-width` or large pixel `width` styles** on containers, forms, or table columns without mobile overrides; avoid horizontal scrolling everywhere.
+4. **Use standard Bootstrap grid (`row` + `col-md-*`)** for KPI cards and filter forms — they automatically pair into clean 2-column mobile layouts on phones.
+5. **For print-only tables**, add class `print-table` (or `data-no-card-table="true"` for compact financial summary statements).
+

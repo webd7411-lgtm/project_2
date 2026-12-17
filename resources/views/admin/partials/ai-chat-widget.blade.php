@@ -10,18 +10,65 @@
                 <span class="ai-chat-avatar"><i class="bi bi-stars"></i></span>
                 <div class="ai-chat-title-text">AI Assistant</div>
             </div>
-            <button type="button" id="aiChatClose" class="ai-chat-icon-btn" aria-label="Close">
-                <i class="bi bi-x-lg"></i>
-            </button>
+            <div class="ai-chat-header-actions">
+                <button type="button" id="aiChatSpeakToggle" class="ai-chat-icon-btn" aria-label="Toggle voice replies" title="Voice Reply On/Off">
+                    <i class="bi bi-volume-mute-fill"></i>
+                </button>
+                <button type="button" id="aiChatClear" class="ai-chat-icon-btn ai-chat-clear" aria-label="Clear chat" title="Clear chat">
+                    <i class="bi bi-trash3"></i>
+                </button>
+                <button type="button" id="aiChatClose" class="ai-chat-icon-btn" aria-label="Close">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
         </div>
 
+        <div id="aiInsightsStrip" class="ai-insights-strip" hidden></div>
+
+        @php
+            $aiPermService = app(\App\Services\AiPermissionService::class);
+            $aiUser = auth()->user();
+            $aiCanSales = $aiPermService->canReadForUser($aiUser, 'sales');
+            $aiCanAccounts = $aiPermService->canReadForUser($aiUser, 'accounts');
+            $aiCanStock = $aiPermService->canReadForUser($aiUser, 'stock');
+            $aiCanCustomers = $aiPermService->canReadForUser($aiUser, 'customers');
+            $aiHasAnyChip = $aiCanSales || $aiCanAccounts || $aiCanStock || $aiCanCustomers;
+        @endphp
+
+        @if($aiHasAnyChip)
+        <div class="ai-quick-chips" id="aiQuickChips">
+            @if($aiCanSales)
+            <button type="button" class="ai-chip-btn" data-prompt="Aaj ki sale ka summary batao"><i class="bi bi-graph-up"></i> Aaj ki Sale</button>
+            @endif
+            @if($aiCanAccounts)
+            <button type="button" class="ai-chip-btn" data-prompt="Abhi cash aur bank accounts me total kitna balance hai?"><i class="bi bi-cash-coin"></i> Cash Balance</button>
+            @endif
+            @if($aiCanStock)
+            <button type="button" class="ai-chip-btn" data-prompt="Low stock aur out of stock items ki list batao"><i class="bi bi-box-seam"></i> Low Stock</button>
+            @endif
+            @if($aiCanCustomers)
+            <button type="button" class="ai-chip-btn" data-prompt="Top pending udhaar wale customers ki list batao"><i class="bi bi-people"></i> Dues</button>
+            @endif
+            @if($aiCanSales)
+            <button type="button" class="ai-chip-btn" data-prompt="Last 30 days ke top selling products batao"><i class="bi bi-trophy"></i> Top Items</button>
+            @endif
+        </div>
+        @endif
+
         <div id="aiChatMessages" class="ai-chat-messages">
-            <div class="ai-msg ai-msg-bot">salam</div>
+            <div class="ai-msg ai-msg-bot">Assalam-o-Alaikum! Bol kar (Mic), photo scan kar ke, ya likh kar koi bhi business sawal ya entry karwayein.</div>
         </div>
 
         <form id="aiChatForm" class="ai-chat-input">
+            <input type="file" id="aiReceiptFile" accept="image/*" capture="environment" hidden>
+            <button type="button" id="aiScanBtn" class="ai-tool-btn" aria-label="Scan bill or receipt" title="Bill / Receipt Photo Scan">
+                <i class="bi bi-camera-fill"></i>
+            </button>
+            <button type="button" id="aiMicBtn" class="ai-tool-btn" aria-label="Voice input" title="Bol kar puchhein (Urdu / English)">
+                <i class="bi bi-mic-fill"></i>
+            </button>
             <input type="text" id="aiChatInput" class="form-control form-control-sm"
-                   placeholder="e.g. aaj ki sale kitni hai?" autocomplete="off" maxlength="2000"
+                   placeholder="Bolein ya likhein: aaj ki sale?" autocomplete="off" maxlength="2000"
                    enterkeyhint="send" aria-label="Message">
             {{-- type=button: keeps the global "Processing..." form-loader off this button --}}
             <button type="button" id="aiChatSend" class="ai-chat-send" aria-label="Send">
@@ -42,20 +89,20 @@
     .ai-chat-toggle {
         width: 54px;
         height: 54px;
-        border: 0;
+        border: 1px solid rgba(212, 175, 55, .35);
         border-radius: 50%;
-        color: #fff;
+        color: #e0bd57;
         font-size: 1.35rem;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
-        box-shadow: 0 8px 22px rgba(79, 70, 229, .45);
+        background: linear-gradient(135deg, #13223b 0%, #050a13 100%);
+        box-shadow: 0 8px 22px rgba(5, 10, 19, .55), 0 0 0 3px rgba(212, 175, 55, .12);
         transition: transform .15s ease, box-shadow .15s ease;
     }
     .ai-chat-toggle:hover {
         transform: translateY(-2px);
-        box-shadow: 0 12px 26px rgba(79, 70, 229, .55);
+        box-shadow: 0 12px 26px rgba(5, 10, 19, .65), 0 0 0 4px rgba(212, 175, 55, .18);
     }
     .ai-chat-panel {
         position: absolute;
@@ -80,7 +127,8 @@
         gap: 8px;
         padding: 10px 12px;
         color: #fff;
-        background: #0f172a;
+        background: linear-gradient(120deg, #050a13 0%, #0e1a2e 100%);
+        border-bottom: 1px solid rgba(212, 175, 55, .22);
         flex-shrink: 0;
     }
     .ai-chat-title { min-width: 0; }
@@ -99,7 +147,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+        background: linear-gradient(135deg, #13223b 0%, #050a13 100%);
+        color: #e0bd57;
     }
     .ai-chat-icon-btn {
         background: transparent;
@@ -110,13 +159,107 @@
         padding: 4px;
     }
     .ai-chat-icon-btn:hover { color: #fff; }
+    .ai-chat-icon-btn:disabled { opacity: .55; cursor: not-allowed; }
+    .ai-chat-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+    .ai-chat-clear { font-size: .85rem; }
+    .ai-chat-icon-btn.is-active { color: #f0d98c !important; }
+    .ai-insights-strip {
+        display: flex;
+        gap: 6px;
+        padding: 6px 10px;
+        background: #0d1a2e;
+        border-bottom: 1px solid rgba(212, 175, 55, .2);
+        overflow-x: auto;
+        scrollbar-width: none;
+        flex-shrink: 0;
+    }
+    .ai-insights-strip::-webkit-scrollbar { display: none; }
+    .ai-insight-pill {
+        border: 1px solid rgba(255, 255, 255, .16);
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: .68rem;
+        font-weight: 700;
+        white-space: nowrap;
+        background: rgba(255, 255, 255, .08);
+        color: #f8fafc;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+    }
+    .ai-insight-pill.tone-warning { border-color: rgba(245, 158, 11, .5); color: #fcd34d; background: rgba(245, 158, 11, .14); }
+    .ai-insight-pill.tone-danger { border-color: rgba(244, 63, 94, .5); color: #fda4af; background: rgba(244, 63, 94, .14); }
+    .ai-insight-pill.tone-info { border-color: rgba(56, 189, 248, .45); color: #bae6fd; background: rgba(14, 165, 233, .14); }
+    .ai-quick-chips {
+        display: flex;
+        gap: 5px;
+        padding: 6px 10px;
+        background: #f3efe4;
+        border-bottom: 1px solid rgba(15, 23, 42, .08);
+        overflow-x: auto;
+        scrollbar-width: none;
+        flex-shrink: 0;
+    }
+    .ai-quick-chips::-webkit-scrollbar { display: none; }
+    .ai-chip-btn {
+        border: 1px solid rgba(19, 34, 59, .18);
+        background: #ffffff;
+        color: #0b1526;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: .69rem;
+        font-weight: 700;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        transition: all .14s ease;
+    }
+    .ai-chip-btn:hover { background: #0e1a2e; color: #f0d98c; border-color: #d4af37; }
+    .ai-tool-btn {
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+        border-radius: 9px;
+        border: 1px solid rgba(15, 23, 42, .14);
+        background: #f8fafc;
+        color: #1e293b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: .92rem;
+        cursor: pointer;
+        transition: all .15s ease;
+    }
+    .ai-tool-btn:hover { background: #0e1a2e; color: #f0d98c; border-color: #d4af37; }
+    .ai-tool-btn.is-recording {
+        background: #dc2626 !important;
+        color: #ffffff !important;
+        border-color: #b91c1c !important;
+        animation: aiMicPulse 1s infinite;
+    }
+    @keyframes aiMicPulse {
+        0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .55); }
+        70% { box-shadow: 0 0 0 9px rgba(220, 38, 38, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    html[data-theme="dark"] .ai-quick-chips { background: #0d192b; border-bottom-color: rgba(255, 255, 255, .08); }
+    html[data-theme="dark"] .ai-chip-btn { background: #13223b; color: #e2e8f0; border-color: rgba(255, 255, 255, .14); }
+    html[data-theme="dark"] .ai-tool-btn { background: #13223b; color: #e2e8f0; border-color: rgba(255, 255, 255, .14); }
     .ai-chat-messages {
         flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
         padding: 12px;
-        background: #f8fafc;
+        background: #faf8f2;
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -128,8 +271,8 @@
         font-size: .82rem;
         line-height: 1.45;
         white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        word-break: break-word;
+        overflow-wrap: break-word;
+        word-break: normal;
     }
     .ai-msg-bot {
         align-self: flex-start;
@@ -140,8 +283,9 @@
     }
     .ai-msg-user {
         align-self: flex-end;
-        background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+        background: linear-gradient(135deg, #1b3050 0%, #050a13 100%);
         color: #fff;
+        border: 1px solid rgba(212, 175, 55, .22);
         border-bottom-right-radius: 4px;
     }
     .ai-msg-error {
@@ -170,15 +314,15 @@
         padding: 0;
         border: 0;
         border-radius: 8px;
-        color: #fff;
-        background: #4f46e5;
+        color: #050a13;
+        background: linear-gradient(135deg, #ecd27f 0%, #d4af37 100%);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-size: .95rem;
         line-height: 1;
     }
-    .ai-chat-send:hover { background: #4338ca; }
+    .ai-chat-send:hover { background: linear-gradient(135deg, #e0bd57 0%, #b8912a 100%); }
     .ai-chat-send:disabled { opacity: .55; }
     .ai-action-card {
         align-self: stretch;
@@ -186,19 +330,19 @@
         flex-direction: column;
         gap: 3px;
         padding: 10px 11px;
-        border: 1px solid #c7d2fe;
-        border-left: 3px solid #4f46e5;
+        border: 1px solid #f0e2b4;
+        border-left: 3px solid #d4af37;
         border-radius: 10px;
-        background: #eef2ff;
+        background: #fdf9ee;
         font-size: .8rem;
         line-height: 1.4;
     }
     .ai-action-title {
         font-weight: 700;
-        color: #312e81;
+        color: #94701f;
         margin-bottom: 2px;
     }
-    .ai-action-line { color: #1e293b; overflow-wrap: anywhere; }
+    .ai-action-line { color: #1e293b; overflow-wrap: break-word; word-break: normal; }
     .ai-action-btns {
         display: flex;
         gap: 8px;
@@ -213,7 +357,7 @@
         font-weight: 600;
         line-height: 1.2;
     }
-    .ai-action-confirm { background: #4f46e5; color: #fff; }
+    .ai-action-confirm { background: linear-gradient(135deg, #ecd27f 0%, #d4af37 100%); color: #050a13; }
     .ai-action-confirm:disabled { opacity: .6; }
     .ai-action-cancel { background: #e2e8f0; color: #334155; }
     .ai-action-cancel:disabled { opacity: .6; }
@@ -266,19 +410,154 @@
     var toggle   = document.getElementById('aiChatToggle');
     var panel    = document.getElementById('aiChatPanel');
     var closeBtn = document.getElementById('aiChatClose');
+    var clearBtn = document.getElementById('aiChatClear');
     var form     = document.getElementById('aiChatForm');
     var input    = document.getElementById('aiChatInput');
     var sendBtn  = document.getElementById('aiChatSend');
     var list     = document.getElementById('aiChatMessages');
-    var endpoint = @json(route('admin.ai.chat'));
-    var token    = document.querySelector('meta[name="csrf-token"]');
+    var endpoint   = @json(route('admin.ai.chat'));
+    var historyUrl = @json(route('admin.ai.history'));
+    var clearUrl   = @json(route('admin.ai.history.clear'));
+    var voiceUrl   = @json(route('admin.ai.transcribe'));
+    var scanUrl    = @json(route('admin.ai.scan-receipt'));
+    var token      = document.querySelector('meta[name="csrf-token"]');
     token = token ? token.getAttribute('content') : '';
 
-    var history = [];
-    var busy = false;
+    var storageKey   = @json('aiChatHistory:' . auth()->id());
+    var speakKey     = 'acp_ai_speak_enabled';
+    var speakBtn     = document.getElementById('aiChatSpeakToggle');
+    var micBtn       = document.getElementById('aiMicBtn');
+    var scanBtn      = document.getElementById('aiScanBtn');
+    var receiptInp   = document.getElementById('aiReceiptFile');
+    var insightsEl   = document.getElementById('aiInsightsStrip');
+    var chipsEl      = document.getElementById('aiQuickChips');
+    var speakOn      = localStorage.getItem(speakKey) === '1';
+    var serverLoaded = false;
+    var mediaRec     = null;
+    var audioChunks  = [];
+    var isRecording  = false;
+    var history      = [];
+    var busy         = false;
+
+    function updateSpeakIcon() {
+        if (!speakBtn) return;
+        speakBtn.classList.toggle('is-active', speakOn);
+        speakBtn.innerHTML = speakOn ? '<i class="bi bi-volume-up-fill"></i>' : '<i class="bi bi-volume-mute-fill"></i>';
+    }
+    updateSpeakIcon();
+
+    function speakText(text) {
+        if (!speakOn || !('speechSynthesis' in window) || !text) return;
+        try {
+            window.speechSynthesis.cancel();
+            var u = new SpeechSynthesisUtterance(String(text).slice(0, 450));
+            u.lang = /[\u0600-\u06FF]/.test(text) ? 'ur-PK' : 'en-PK';
+            u.rate = 1.03;
+            window.speechSynthesis.speak(u);
+        } catch (e) {}
+    }
+
+    if (speakBtn) {
+        speakBtn.addEventListener('click', function () {
+            speakOn = !speakOn;
+            try { localStorage.setItem(speakKey, speakOn ? '1' : '0'); } catch (e) {}
+            updateSpeakIcon();
+            if (!speakOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        });
+    }
+
+    function sendPromptText(promptText) {
+        if (!promptText || busy) return;
+        input.value = promptText;
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        }
+    }
+
+    if (chipsEl) {
+        chipsEl.addEventListener('click', function (e) {
+            var btn = e.target.closest('.ai-chip-btn');
+            if (btn && btn.dataset.prompt) sendPromptText(btn.dataset.prompt);
+        });
+    }
+
+    function renderInsights(insights) {
+        if (!insightsEl) return;
+        insightsEl.innerHTML = '';
+        if (!Array.isArray(insights) || insights.length === 0) {
+            insightsEl.hidden = true;
+            return;
+        }
+        insights.forEach(function (item) {
+            var pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'ai-insight-pill tone-' + (item.tone || 'info');
+            pill.innerHTML = '<i class="bi ' + (item.icon || 'bi-info-circle') + '"></i><span>' + item.text + '</span>';
+            pill.addEventListener('click', function () {
+                if (item.prompt) sendPromptText(item.prompt);
+            });
+            insightsEl.appendChild(pill);
+        });
+        insightsEl.hidden = false;
+    }
+
+    function loadServerHistoryAndInsights() {
+        if (serverLoaded) return;
+        serverLoaded = true;
+        fetch(historyUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (!data) return;
+                renderInsights(data.insights || []);
+                if (Array.isArray(data.messages) && data.messages.length > 0) {
+                    history = data.messages.slice(-40);
+                    while (list.firstChild) list.removeChild(list.firstChild);
+                    history.forEach(function (item) {
+                        addMessage(item.content, item.role === 'user' ? 'ai-msg-user' : 'ai-msg-bot');
+                    });
+                    saveHistory();
+                }
+            })
+            .catch(function () {});
+    }
+
+    function saveHistory() {
+        history = history.slice(-100);
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(history));
+        } catch (error) {
+            console.error('Could not save AI chat history.', error);
+            addMessage('Chat save nahi ho saki; refresh par history lost ho sakti hai.', 'ai-msg ai-msg-error');
+        }
+    }
+
+    function restoreHistory() {
+        try {
+            var saved = localStorage.getItem(storageKey);
+            if (!saved) return;
+
+            var stored = JSON.parse(saved);
+            if (!Array.isArray(stored)) throw new Error('Invalid chat history format.');
+
+            history = stored.filter(function (item) {
+                return item && (item.role === 'user' || item.role === 'assistant')
+                    && typeof item.content === 'string';
+            }).slice(-100);
+
+            history.forEach(function (item) {
+                addMessage(item.content, item.role === 'user' ? 'ai-msg-user' : 'ai-msg-bot');
+            });
+        } catch (error) {
+            console.error('Could not restore AI chat history.', error);
+            addMessage('Purani chat load nahi ho saki.', 'ai-msg ai-msg-error');
+        }
+    }
 
     function openPanel() {
         panel.hidden = false;
+        loadServerHistoryAndInsights();
         input.focus();
     }
 
@@ -401,6 +680,152 @@
         if (panel.hidden) { openPanel(); } else { closePanel(); }
     });
     closeBtn.addEventListener('click', closePanel);
+    clearBtn.addEventListener('click', function () {
+        if (busy) return;
+
+        history = [];
+        while (list.firstChild) list.removeChild(list.firstChild);
+        addMessage('Assalam-o-Alaikum! Bol kar (Mic), photo scan kar ke, ya likh kar koi bhi business sawal ya entry karwayein.', 'ai-msg-bot');
+        try {
+            localStorage.removeItem(storageKey);
+        } catch (error) {
+            console.error('Could not clear saved AI chat history.', error);
+        }
+        fetch(clearUrl, {
+            method: 'DELETE',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' }
+        }).catch(function () {});
+        input.focus();
+    });
+
+    // ---- Voice Input (Groq Whisper via MediaRecorder + Web Speech fallback) ----
+    if (micBtn) {
+        micBtn.addEventListener('click', function () {
+            if (busy) return;
+            if (isRecording && mediaRec) {
+                mediaRec.stop();
+                return;
+            }
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+                navigator.mediaDevices.getUserMedia({ audio: true })
+                    .then(function (stream) {
+                        audioChunks = [];
+                        mediaRec = new MediaRecorder(stream);
+                        isRecording = true;
+                        micBtn.classList.add('is-recording');
+                        input.placeholder = 'Bol rahe hain... rokne ke liye mic dabayein';
+
+                        mediaRec.ondataavailable = function (ev) {
+                            if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+                        };
+
+                        mediaRec.onstop = function () {
+                            isRecording = false;
+                            micBtn.classList.remove('is-recording');
+                            input.placeholder = 'Bolein ya likhein: aaj ki sale?';
+                            stream.getTracks().forEach(function (t) { t.stop(); });
+
+                            var blob = new Blob(audioChunks, { type: mediaRec.mimeType || 'audio/webm' });
+                            if (blob.size < 400) return;
+
+                            var fd = new FormData();
+                            fd.append('audio', blob, 'voice.webm');
+                            var waitMsg = addMessage('Awaaz samajh raha hoon...', 'ai-msg-bot ai-msg-typing');
+
+                            fetch(voiceUrl, {
+                                method: 'POST',
+                                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                                body: fd
+                            })
+                            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                            .then(function (res) {
+                                waitMsg.remove();
+                                if (!res.ok || !res.data.text) {
+                                    addMessage((res.data && res.data.error) || 'Awaaz samajh nahi aayi.', 'ai-msg-error');
+                                    return;
+                                }
+                                sendPromptText(res.data.text);
+                            })
+                            .catch(function () {
+                                waitMsg.remove();
+                                addMessage('Voice upload error. Dobara try karein.', 'ai-msg-error');
+                            });
+                        };
+
+                        mediaRec.start();
+                    })
+                    .catch(function () {
+                        addMessage('Mic permission allow karein (browser settings me microphone on karein).', 'ai-msg-error');
+                    });
+            } else if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                var rec = new SR();
+                rec.lang = 'ur-PK';
+                rec.interimResults = false;
+                micBtn.classList.add('is-recording');
+                rec.onresult = function (e) {
+                    var t = e.results && e.results[0] && e.results[0][0] ? e.results[0][0].transcript : '';
+                    if (t) sendPromptText(t);
+                };
+                rec.onend = function () { micBtn.classList.remove('is-recording'); };
+                rec.onerror = function () { micBtn.classList.remove('is-recording'); };
+                rec.start();
+            } else {
+                addMessage('Is browser me microphone support available nahi hai.', 'ai-msg-error');
+            }
+        });
+    }
+
+    // ---- Receipt / Bill Photo Scanner (Groq Vision) ----
+    if (scanBtn && receiptInp) {
+        scanBtn.addEventListener('click', function () {
+            if (!busy) receiptInp.click();
+        });
+        receiptInp.addEventListener('change', function () {
+            var file = receiptInp.files && receiptInp.files[0];
+            receiptInp.value = '';
+            if (!file || busy) return;
+
+            busy = true;
+            sendBtn.disabled = true;
+            var note = input.value.trim();
+            input.value = '';
+            addMessage('📷 Bill / Receipt Photo bheji gayi' + (note ? ' (' + note + ')' : ''), 'ai-msg-user');
+            var waitMsg = addMessage('Bill scan ho raha hai...', 'ai-msg-bot ai-msg-typing');
+
+            var fd = new FormData();
+            fd.append('image', file);
+            if (note) fd.append('note', note);
+
+            fetch(scanUrl, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd
+            })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+                waitMsg.remove();
+                if (!res.ok || !res.data.reply) {
+                    addMessage((res.data && res.data.error) || 'Bill scan nahi ho saka.', 'ai-msg-error');
+                    return;
+                }
+                addMessage(res.data.reply, 'ai-msg-bot');
+                history.push({ role: 'assistant', content: res.data.reply });
+                saveHistory();
+                speakText(res.data.reply);
+            })
+            .catch(function () {
+                waitMsg.remove();
+                addMessage('Image upload error. Dobara try karein.', 'ai-msg-error');
+            })
+            .then(function () {
+                busy = false;
+                sendBtn.disabled = false;
+            });
+        });
+    }
+
+    restoreHistory();
 
     // Send button is type=button (so the global form loader never rewrites it),
     // so it submits the form itself; Enter in the input submits normally.
@@ -422,14 +847,18 @@
 
         busy = true;
         sendBtn.disabled = true;
+        clearBtn.disabled = true;
         input.value = '';
         input.focus();
 
         addMessage(text, 'ai-msg-user');
+        var previousHistory = history.slice(-10);
+        history.push({ role: 'user', content: text });
+        saveHistory();
 
         var typing = addMessage('Soch raha hoon...', 'ai-msg ai-msg-bot ai-msg-typing');
 
-        post(endpoint, { message: text, history: history.slice(-10) })
+        post(endpoint, { message: text, history: previousHistory })
         .then(function (result) {
             typing.remove();
 
@@ -439,14 +868,17 @@
             }
 
             addMessage(result.data.reply, 'ai-msg ai-msg-bot');
-            history.push({ role: 'user', content: text });
             history.push({ role: 'assistant', content: result.data.reply });
+            saveHistory();
+            speakText(result.data.reply);
 
             if (result.data.print_url) {
                 addPrintLink(result.data.print_url, result.data.print_label);
             }
 
-            if (result.data.action) {
+            if (Array.isArray(result.data.actions) && result.data.actions.length > 0) {
+                result.data.actions.forEach(renderAction);
+            } else if (result.data.action) {
                 renderAction(result.data.action);
             }
         })
@@ -457,6 +889,7 @@
         .then(function () {
             busy = false;
             sendBtn.disabled = false;
+            clearBtn.disabled = false;
             input.focus();
         });
     });

@@ -134,7 +134,7 @@ class WarehouseController extends Controller
         $warehouseProducts = $allProducts->map(function ($product) use ($warehouseId) {
             $stock = $warehouseId ? (float) $product->stockInWarehouse($warehouseId) : (float) $product->quantity;
             $product->current_warehouse_stock = $stock;
-            $product->warehouse_valuation = $stock * (float) $product->purchase_price;
+            $product->warehouse_valuation = $stock * $product->lastPurchaseCostPerUnit();
             return $product;
         });
 

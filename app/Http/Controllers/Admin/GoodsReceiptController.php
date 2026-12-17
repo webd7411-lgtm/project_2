@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\GoodsReceipt;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
+use App\Models\Supplier;
 use App\Services\InventoryService;
 use App\Services\PurchaseTransitService;
 use Illuminate\Http\Request;
@@ -113,6 +114,7 @@ class GoodsReceiptController extends Controller
                 $totalReceived = 0.0;
                 $totalDamaged = 0.0;
                 $totalShort = 0.0;
+                $totalShortageCost = 0.0;
 
                 foreach ($request->items as $row) {
                     // Re-read the line under lock so counters are never stale.
@@ -174,6 +176,13 @@ class GoodsReceiptController extends Controller
                     $item->increment('damaged_quantity', $damaged);
                     $item->increment('short_quantity', $short);
 
+                    if (($damaged + $short) > 0) {
+                        $lineUnitCost = ((float) $item->quantity > 0)
+                            ? (((float) $item->cost_price * (float) ($item->unit_quantity ?: $item->quantity)) / (float) $item->quantity)
+                            : (float) ($product->purchase_price ?? 0);
+                        $totalShortageCost += round(($damaged + $short) * $lineUnitCost, 2);
+                    }
+
                     $totalReceived += $received;
                     $totalDamaged += $damaged;
                     $totalShort += $short;
@@ -181,6 +190,14 @@ class GoodsReceiptController extends Controller
 
                 if ($receipt->items()->count() === 0) {
                     throw new \RuntimeException('Koi quantity enter nahi ki gayi. Kam az kam ek item ki received/damaged/short quantity likhein.');
+                }
+
+                // Business rule: Reduce supplier payable for damaged/short goods not received into stock.
+                if ($totalShortageCost > 0 && $locked->supplier_id) {
+                    $supplier = Supplier::find($locked->supplier_id);
+                    if ($supplier) {
+                        $supplier->decrement('balance', $totalShortageCost);
+                    }
                 }
 
                 $receipt->update([
@@ -230,6 +247,7 @@ class GoodsReceiptController extends Controller
             DB::transaction(function () use ($goodsReceipt) {
                 $goodsReceipt->load(['purchase', 'items']);
 
+                $totalShortageCostReversed = 0.0;
                 foreach ($goodsReceipt->items as $line) {
                     $item = PurchaseItem::find($line->purchase_item_id);
                     $product = $line->product;
@@ -245,11 +263,26 @@ class GoodsReceiptController extends Controller
                         ]);
                     }
 
+                    $lineLostQty = (float) $line->damaged_quantity + (float) $line->short_quantity;
+                    if ($lineLostQty > 0 && $item) {
+                        $lineUnitCost = ((float) $item->quantity > 0)
+                            ? (((float) $item->cost_price * (float) ($item->unit_quantity ?: $item->quantity)) / (float) $item->quantity)
+                            : (float) ($product?->purchase_price ?? 0);
+                        $totalShortageCostReversed += round($lineLostQty * $lineUnitCost, 2);
+                    }
+
                     if ($item) {
                         $item->received_quantity = max(0, (float) $item->received_quantity - (float) $line->received_quantity);
                         $item->damaged_quantity = max(0, (float) $item->damaged_quantity - (float) $line->damaged_quantity);
                         $item->short_quantity = max(0, (float) $item->short_quantity - (float) $line->short_quantity);
                         $item->save();
+                    }
+                }
+
+                if ($totalShortageCostReversed > 0 && $goodsReceipt->purchase?->supplier_id) {
+                    $supplier = Supplier::find($goodsReceipt->purchase->supplier_id);
+                    if ($supplier) {
+                        $supplier->increment('balance', $totalShortageCostReversed);
                     }
                 }
 

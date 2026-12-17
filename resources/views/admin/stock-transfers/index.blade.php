@@ -44,14 +44,19 @@
                         <tr>
                             <td>{{ $loop->iteration }}</td>
                             <td>{{ $t->created_at->format('d M Y H:i') }}</td>
-                            <td class="fw-bold">{{ $t->product->name ?? 'Deleted' }}</td>
+                            <td class="fw-bold">
+                                {{ $t->product->name ?? 'Deleted' }}
+                                @if($t->variant)
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle ms-1">{{ $t->variant->name }}</span>
+                                @endif
+                            </td>
                             <td><span class="badge bg-light text-dark border">{{ $t->warehouse->name ?? 'Main Shop' }}</span></td>
                             <td>
                                 <span class="badge bg-{{ $t->quantity_change > 0 ? 'success' : 'warning text-dark' }}">
                                     {{ $t->quantity_change > 0 ? 'Received (In)' : 'Sent (Out)' }}
                                 </span>
                             </td>
-                            <td class="fw-bold">{{ abs($t->quantity_change) + 0 }} {{ $t->product->unit ?? 'pc' }}</td>
+                            <td class="fw-bold">{{ fmt_qty(abs($t->quantity_change)) }} {{ $t->product->unit ?? 'pc' }}</td>
                             <td><small class="text-muted">{{ $t->reason }}</small></td>
                         </tr>
                         @endforeach
@@ -107,11 +112,23 @@
                                         <select name="product_id[]" class="form-select form-select-sm transfer-product-select" required>
                                             <option value="">Select Product</option>
                                             @foreach($products as $p)
-                                                <option value="{{ $p->id }}" data-unit="{{ $p->unit ?? 'pc' }}" data-stock="{{ (float)$p->quantity }}">
-                                                    {{ $p->name }} ({{ $p->barcode }}) - [Shop: {{ $p->shop_stock + 0 }} | Godam: {{ $p->godown_stock + 0 }}]
+                                                @php
+                                                    $variantPayload = $p->variants->map(fn($v) => [
+                                                        'id' => $v->id,
+                                                        'name' => $v->name,
+                                                        'qty' => (float) $v->quantity,
+                                                    ])->values();
+                                                @endphp
+                                                <option value="{{ $p->id }}" data-unit="{{ $p->unit ?? 'pc' }}" data-stock="{{ (float)$p->quantity }}" data-variants='@json($variantPayload)'>
+                                                    {{ $p->name }} ({{ $p->barcode }}) - [Shop: {{ fmt_qty($p->shop_stock) }} | Godam: {{ fmt_qty($p->godown_stock) }}]
                                                 </option>
                                             @endforeach
                                         </select>
+                                        <div class="transfer-variant-wrap d-none mt-1">
+                                            <select name="variant_id[]" class="form-select form-select-sm transfer-variant-select">
+                                                <option value="">Select Variant</option>
+                                            </select>
+                                        </div>
                                     </div>
                                     <div class="col-4">
                                         <label class="form-label small mb-1">Quantity</label>
@@ -152,6 +169,31 @@
         var opt = select.options[select.selectedIndex];
         var unit = (opt && opt.value) ? (opt.getAttribute('data-unit') || 'pc') : 'pc';
         row.querySelector('.transfer-unit-label').textContent = unit;
+
+        var variantWrap = row.querySelector('.transfer-variant-wrap');
+        var variantSel = row.querySelector('.transfer-variant-select');
+        if (variantWrap && variantSel) {
+            var variants = [];
+            try {
+                variants = opt && opt.value ? JSON.parse(opt.getAttribute('data-variants') || '[]') : [];
+            } catch (e) { variants = []; }
+
+            variantSel.innerHTML = '<option value="">Select Variant</option>';
+            if (variants.length > 0) {
+                variants.forEach(function (v) {
+                    var o = document.createElement('option');
+                    o.value = v.id;
+                    o.textContent = v.name + ' (Stock: ' + v.qty + ')';
+                    variantSel.appendChild(o);
+                });
+                variantWrap.classList.remove('d-none');
+                variantSel.required = true;
+            } else {
+                variantWrap.classList.add('d-none');
+                variantSel.required = false;
+                variantSel.value = '';
+            }
+        }
     }
 
     function updateRemoveButtons() {

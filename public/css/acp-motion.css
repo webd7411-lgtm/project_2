@@ -1,0 +1,412 @@
+/* ==========================================================================
+   ALI CUT PEACE — MOTION & MICRO-INTERACTION LAYER
+   --------------------------------------------------------------------------
+   Phase 2. Load AFTER acp-theme.css.
+   Rules: animate only transform/opacity, respect prefers-reduced-motion,
+   keep the UI fast (no row-level animation on long tables).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. MOTION TOKENS
+   -------------------------------------------------------------------------- */
+:root {
+    --acp-dur-1: 120ms;   /* micro: press, hover */
+    --acp-dur-2: 200ms;   /* standard: cards, dropdowns */
+    --acp-dur-3: 320ms;   /* complex: page enter, modals */
+    --acp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --acp-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* --------------------------------------------------------------------------
+   2. PAGE ENTER
+   -------------------------------------------------------------------------- */
+@keyframes acpPageIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* NOTE: fill-mode is `backwards`, NOT `both`.
+   `both` keeps the keyframe transform applied after the animation ends, which
+   turns #content into a stacking context. Bootstrap's .modal-backdrop is
+   appended to <body>, so it would then paint ABOVE modals nested inside
+   #content (modal looks blurred / cannot be clicked). `backwards` gives the
+   same entrance effect but releases the transform when finished. */
+#content {
+    animation: acpPageIn var(--acp-dur-3) var(--acp-ease-out) backwards;
+}
+
+.login-card {
+    animation: acpPageIn var(--acp-dur-3) var(--acp-ease-out) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   3. STAGGER (KPI rows / card groups, max 8 items)
+   -------------------------------------------------------------------------- */
+@keyframes acpStaggerIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.acp-stagger > * {
+    /* `backwards` holds the start state during the stagger delay, then releases
+       the transform so column wrappers never stay a stacking context
+       (modals nested in .col would otherwise be trapped under the backdrop). */
+    animation: acpStaggerIn var(--acp-dur-3) var(--acp-ease-out) backwards;
+}
+
+.acp-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.acp-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.acp-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.acp-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.acp-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.acp-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.acp-stagger > *:nth-child(7) { animation-delay: 240ms; }
+.acp-stagger > *:nth-child(8) { animation-delay: 280ms; }
+
+/* Avoid double animation (card already animates on its own) */
+.acp-stagger .card {
+    animation: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. BUTTON & ICON MICRO-INTERACTIONS
+   -------------------------------------------------------------------------- */
+.btn {
+    transition:
+        transform var(--acp-dur-1) ease,
+        box-shadow var(--acp-dur-2) ease,
+        background var(--acp-dur-2) ease,
+        border-color var(--acp-dur-2) ease,
+        color var(--acp-dur-2) ease;
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+}
+
+.btn i {
+    transition: transform var(--acp-dur-2) var(--acp-ease-out);
+}
+
+.btn:hover i {
+    transform: translateY(-1px) scale(1.03);
+}
+
+/* Loading state helper: ACP.loading(button, true) */
+.btn.acp-loading {
+    pointer-events: none;
+    opacity: 0.78;
+}
+
+.btn.acp-loading::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    vertical-align: -2px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: acpSpin 0.7s linear infinite;
+}
+
+@keyframes acpSpin {
+    to { transform: rotate(360deg); }
+}
+
+/* Optional hover-lift utility */
+.acp-lift {
+    transition:
+        transform var(--acp-dur-2) var(--acp-ease-out),
+        box-shadow var(--acp-dur-2) ease;
+}
+
+.acp-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--acp-shadow-md) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. DROPDOWNS & MODALS
+   -------------------------------------------------------------------------- */
+@keyframes acpDropdownIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.dropdown-menu.show {
+    animation: acpDropdownIn var(--acp-dur-2) var(--acp-ease-out) backwards;
+}
+
+@keyframes acpModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.modal.show .modal-dialog {
+    animation: acpModalIn var(--acp-dur-3) var(--acp-ease-out) backwards;
+}
+
+/* Safety net: while a modal is open, no wrapper inside the page may keep a
+   transform/animation. Otherwise that wrapper becomes a stacking context and
+   Bootstrap's body-level backdrop paints over the modal (blurred + unusable
+   form fields). Idle state is unaffected because the animations have finished
+   by then. */
+body.modal-open #content,
+body.modal-open .acp-page-hero,
+body.modal-open .card,
+body.modal-open .acp-stagger > *,
+body.modal-open .acp-reveal {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto !important;
+}
+
+.modal-backdrop.show {
+    /* No backdrop-filter here: blurring the backdrop also blurs the page under
+       the modal and caused the whole dialog to look hazy on some browsers.
+       A clean translucent scrim keeps the form crisp and readable. */
+    opacity: 0.55;
+}
+
+/* --------------------------------------------------------------------------
+   6. SCROLL REVEAL (opt-in via data-reveal)
+   -------------------------------------------------------------------------- */
+.acp-reveal {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+        opacity var(--acp-dur-3) var(--acp-ease-out),
+        transform var(--acp-dur-3) var(--acp-ease-out);
+    will-change: opacity, transform;
+}
+
+.acp-reveal.acp-revealed {
+    opacity: 1;
+    transform: none;
+    will-change: auto;
+}
+
+/* --------------------------------------------------------------------------
+   7. SKELETON LOADERS
+   -------------------------------------------------------------------------- */
+.acp-skeleton {
+    position: relative;
+    overflow: hidden;
+    min-height: 12px;
+    border-radius: 8px;
+    background: #ece6d8;
+    color: transparent !important;
+}
+
+.acp-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+    animation: acpShimmer 1.2s infinite;
+}
+
+@keyframes acpShimmer {
+    to { transform: translateX(100%); }
+}
+
+/* --------------------------------------------------------------------------
+   8. TOASTS
+   -------------------------------------------------------------------------- */
+.acp-toast-stack {
+    position: fixed;
+    top: 68px;
+    right: 18px;
+    z-index: 1090;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(380px, calc(100vw - 36px));
+    pointer-events: none;
+}
+
+.acp-toast {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px 15px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid var(--acp-line);
+    border-left: 4px solid var(--acp-gold-500);
+    box-shadow: var(--acp-shadow-lg);
+    pointer-events: auto;
+    overflow: hidden;
+    animation: acpToastIn var(--acp-dur-3) var(--acp-ease-out) both;
+}
+
+.acp-toast.acp-toast-out {
+    animation: acpToastOut var(--acp-dur-2) ease forwards;
+}
+
+@keyframes acpToastIn {
+    from {
+        opacity: 0;
+        transform: translateX(24px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes acpToastOut {
+    to {
+        opacity: 0;
+        transform: translateX(24px) scale(0.98);
+    }
+}
+
+.acp-toast-icon {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    background: var(--acp-gold-100);
+    color: var(--acp-gold-700);
+}
+
+.acp-toast-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.acp-toast-title {
+    font-family: var(--acp-display);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--acp-ink);
+    line-height: 1.2;
+}
+
+.acp-toast-msg {
+    margin-top: 2px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--acp-ink-soft);
+    overflow-wrap: break-word;
+}
+
+.acp-toast-close {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--acp-muted);
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 2px;
+    border-radius: 6px;
+}
+
+.acp-toast-close:hover {
+    color: var(--acp-ink);
+    background: var(--acp-gold-50);
+}
+
+.acp-toast-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    transform-origin: left center;
+    background: var(--acp-gold-500);
+    animation: acpToastBar var(--acp-toast-life, 4000ms) linear forwards;
+}
+
+@keyframes acpToastBar {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+.acp-toast-success { border-left-color: var(--acp-success); }
+.acp-toast-success .acp-toast-icon { background: var(--acp-success-soft); color: #0b6b4d; }
+.acp-toast-success .acp-toast-bar { background: var(--acp-success); }
+
+.acp-toast-danger { border-left-color: var(--acp-danger); }
+.acp-toast-danger .acp-toast-icon { background: var(--acp-danger-soft); color: #a4272c; }
+.acp-toast-danger .acp-toast-bar { background: var(--acp-danger); }
+
+.acp-toast-warning { border-left-color: var(--acp-gold-500); }
+.acp-toast-warning .acp-toast-icon { background: var(--acp-gold-100); color: var(--acp-gold-700); }
+
+.acp-toast-info { border-left-color: var(--acp-info); }
+.acp-toast-info .acp-toast-icon { background: var(--acp-info-soft); color: #075985; }
+.acp-toast-info .acp-toast-bar { background: var(--acp-info); }
+
+@media screen and (max-width: 575.98px) {
+    .acp-toast-stack {
+        top: 62px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   9. REDUCED MOTION
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    #content,
+    .login-card,
+    .acp-stagger > *,
+    .dropdown-menu.show,
+    .modal.show .modal-dialog,
+    .acp-toast {
+        animation: none !important;
+    }
+
+    .acp-reveal {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .acp-skeleton::after,
+    .btn.acp-loading::before {
+        animation: none !important;
+    }
+
+    .btn,
+    .btn i,
+    .acp-lift {
+        transition: none !important;
+    }
+}

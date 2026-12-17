@@ -45,11 +45,11 @@
                             <div class="fw-semibold">{{ $line->product->name ?? 'Deleted' }}</div>
                             @if($line->variant)<span class="badge bg-primary bg-opacity-10 text-primary border">{{ $line->variant->name }}</span>@endif
                         </td>
-                        <td class="text-center">{{ $line->ordered_quantity + 0 }} <small class="text-muted">{{ $line->unit }}</small></td>
-                        <td class="text-center text-muted">{{ $line->previously_received_quantity + 0 }}</td>
-                        <td class="text-center fw-bold text-success">{{ $line->received_quantity + 0 }}</td>
-                        <td class="text-center text-warning">{{ $line->damaged_quantity + 0 }}</td>
-                        <td class="text-center text-danger">{{ $line->short_quantity + 0 }}</td>
+                        <td class="text-center">{{ fmt_qty($line->ordered_quantity) }} <small class="text-muted">{{ $line->unit }}</small></td>
+                        <td class="text-center text-muted">{{ fmt_qty($line->previously_received_quantity) }}</td>
+                        <td class="text-center fw-bold text-success">{{ fmt_qty($line->received_quantity) }}</td>
+                        <td class="text-center text-warning">{{ fmt_qty($line->damaged_quantity) }}</td>
+                        <td class="text-center text-danger">{{ fmt_qty($line->short_quantity) }}</td>
                         <td class="pe-3 small">{{ $line->remarks ?: '-' }}</td>
                     </tr>
                     @endforeach
@@ -57,9 +57,9 @@
                 <tfoot class="table-light">
                     <tr class="fw-bold">
                         <td class="ps-3" colspan="3" class="text-end">Totals</td>
-                        <td class="text-center">{{ $goodsReceipt->total_received + 0 }}</td>
-                        <td class="text-center">{{ $goodsReceipt->total_damaged + 0 }}</td>
-                        <td class="text-center">{{ $goodsReceipt->total_short + 0 }}</td>
+                        <td class="text-center">{{ fmt_qty($goodsReceipt->total_received) }}</td>
+                        <td class="text-center">{{ fmt_qty($goodsReceipt->total_damaged) }}</td>
+                        <td class="text-center">{{ fmt_qty($goodsReceipt->total_short) }}</td>
                         <td></td>
                     </tr>
                 </tfoot>

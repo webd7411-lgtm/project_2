@@ -190,14 +190,36 @@ class ReportController extends Controller
         $profitStatus = $request->input('profit_status');
         $rows = collect();
 
+        // Precompute sum of sale_items.total per sale so invoice-level discounts are allocated accurately.
+        $saleIds = $items->pluck('sale_id')->unique()->filter()->values();
+        $saleItemsTotalMap = $saleIds->isNotEmpty()
+            ? SaleItem::whereIn('sale_id', $saleIds)
+                ->select('sale_id', DB::raw('SUM(total) as items_sum'))
+                ->groupBy('sale_id')
+                ->pluck('items_sum', 'sale_id')
+            : collect();
+
         foreach ($items as $item) {
-            $revenue = (float) $item->total;
-            $unitCost = ($item->variant && (float) $item->variant->purchase_price > 0)
-                ? (float) $item->variant->purchase_price
-                : (float) ($item->product->purchase_price ?? 0);
+            $rawRevenue = (float) $item->total;
+            $saleItemsSum = (float) ($saleItemsTotalMap[$item->sale_id] ?? $rawRevenue);
+            $saleNetExclTax = $item->sale
+                ? max(0.0, (float) $item->sale->total - (float) $item->sale->tax)
+                : $rawRevenue;
+            $extraInvoiceDiscount = max(0.0, $saleItemsSum - $saleNetExclTax);
+            $allocatedDiscount = ($saleItemsSum > 0 && $extraInvoiceDiscount > 0.009)
+                ? ($extraInvoiceDiscount * ($rawRevenue / $saleItemsSum))
+                : 0.0;
+            $revenue = round(max(0.0, $rawRevenue - $allocatedDiscount), 2);
+
+            // Use locked historical cost_price when present; fall back to lastPurchaseCostPerUnit for legacy rows.
+            $unitCost = $item->cost_price !== null
+                ? (float) $item->cost_price
+                : ($item->variant
+                    ? (float) $item->variant->lastPurchaseCostPerUnit()
+                    : (float) ($item->product ? $item->product->lastPurchaseCostPerUnit() : 0));
             $qty = (float) $item->quantity;
-            $cost = $qty * $unitCost;
-            $profit = $revenue - $cost;
+            $cost = round($qty * $unitCost, 2);
+            $profit = round($revenue - $cost, 2);
             $margin = $revenue > 0 ? ($profit / $revenue) * 100 : 0;
 
             if ($profitStatus === 'profit' && $profit <= 0) {
@@ -252,11 +274,50 @@ class ReportController extends Controller
         $totalItemsCount = $rows->count();
         $uniqueSalesCount = $rows->pluck('sale_id')->unique()->count();
 
-        $totalExpenses = (float) Expense::when($request->filled('from'), fn($q) => $q->whereDate('expense_date', '>=', $request->from))
+        // Deduct returned goods (revenue & COGS) so refunded sales do not inflate profit.
+        $returnsQuery = ProductReturn::with(['product', 'variant'])
+            ->where('type', 'Sale')
+            ->where(function ($q) {
+                $q->whereNull('direction')->orWhere('direction', '!=', 'out');
+            });
+        if ($request->filled('from')) $returnsQuery->whereDate('return_date', '>=', $request->from);
+        if ($request->filled('to')) $returnsQuery->whereDate('return_date', '<=', $request->to);
+        if ($request->filled('warehouse_id')) $returnsQuery->where('warehouse_id', $request->warehouse_id);
+        if ($request->filled('product_id')) $returnsQuery->where('product_id', $request->product_id);
+        if ($request->filled('sale_id')) $returnsQuery->where('reference_id', $request->sale_id);
+        if ($request->filled('customer_id') && $request->customer_id !== 'walkin') {
+            $returnsQuery->where('customer_id', $request->customer_id);
+        }
+
+        $returnedRevenue = 0.0;
+        $returnedCost = 0.0;
+        foreach ($returnsQuery->get() as $ret) {
+            $retQty = (float) ($ret->base_quantity ?: $ret->quantity);
+            $retUnitCost = $ret->variant
+                ? (float) $ret->variant->lastPurchaseCostPerUnit()
+                : (float) ($ret->product ? $ret->product->lastPurchaseCostPerUnit() : 0);
+            $returnedRevenue += (float) $ret->refund_amount;
+            $returnedCost += round($retQty * $retUnitCost, 2);
+        }
+        $totalRevenue = round($totalRevenue - $returnedRevenue, 2);
+        $totalCost = round(max(0.0, $totalCost - $returnedCost), 2);
+        $totalProfit = round($totalRevenue - $totalCost, 2);
+
+        $tableExpenses = (float) Expense::when($request->filled('from'), fn($q) => $q->whereDate('expense_date', '>=', $request->from))
             ->when($request->filled('to'), fn($q) => $q->whereDate('expense_date', '<=', $request->to))
             ->sum('amount');
+        // Include standalone direct_expense vouchers from Payment Out (excluding EXP-* which are already in expenses table).
+        $standaloneDirectExpenses = (float) FinanceTransaction::where('type', 'payment_out')
+            ->where('category', 'direct_expense')
+            ->where(function ($q) {
+                $q->whereNull('reference_number')->orWhere('reference_number', 'not like', 'EXP-%');
+            })
+            ->when($request->filled('from'), fn($q) => $q->whereDate('payment_date', '>=', $request->from))
+            ->when($request->filled('to'), fn($q) => $q->whereDate('payment_date', '<=', $request->to))
+            ->sum('amount');
+        $totalExpenses = round($tableExpenses + $standaloneDirectExpenses, 2);
 
-        $netProfit = $totalProfit - $totalExpenses;
+        $netProfit = round($totalProfit - $totalExpenses, 2);
         $grossMargin = $totalRevenue > 0 ? ($totalProfit / $totalRevenue) * 100 : 0;
 
         $groupBy = $request->input('group_by', 'item');
@@ -382,7 +443,7 @@ class ReportController extends Controller
         $totalProductsCount = Product::count();
         $filteredProductsCount = $products->count();
         $totalStockUnits = $products->sum('quantity');
-        $totalCostValue = (float) $products->sum(fn($p) => (float)$p->quantity * (float)$p->purchase_price);
+        $totalCostValue = (float) $products->sum(fn($p) => (float)$p->quantity * $p->lastPurchaseCostPerUnit());
         $totalRetailValue = (float) $products->sum(fn($p) => (float)$p->quantity * (float)$p->selling_price);
         $potentialProfit = max(0, $totalRetailValue - $totalCostValue);
         $lowStockCount = Product::where('quantity', '>', 0)->whereColumn('quantity', '<=', 'min_stock_alert')->count();
@@ -409,8 +470,21 @@ class ReportController extends Controller
         if ($request->filled('category')) $query->where('category', $request->category);
 
         $expenses = $query->latest()->get();
-        $totalExpenses = $expenses->sum('amount');
+        $standaloneDirectExpenses = FinanceTransaction::where('type', 'payment_out')
+            ->where('category', 'direct_expense')
+            ->where(function ($q) {
+                $q->whereNull('reference_number')->orWhere('reference_number', 'not like', 'EXP-%');
+            })
+            ->when($request->filled('from'), fn($q) => $q->whereDate('payment_date', '>=', $request->from))
+            ->when($request->filled('to'), fn($q) => $q->whereDate('payment_date', '<=', $request->to))
+            ->when($request->filled('category') && $request->category !== 'Direct Payment Out', fn($q) => $q->whereRaw('1 = 0'))
+            ->sum('amount');
+
+        $totalExpenses = round((float) $expenses->sum('amount') + (float) $standaloneDirectExpenses, 2);
         $categoryTotals = $expenses->groupBy('category')->map(fn($items) => $items->sum('amount'));
+        if ($standaloneDirectExpenses > 0) {
+            $categoryTotals['Direct Payment Out'] = ($categoryTotals['Direct Payment Out'] ?? 0) + (float) $standaloneDirectExpenses;
+        }
         $categories = Expense::distinct('category')->pluck('category');
 
         return view('reports.expenses', compact('expenses', 'totalExpenses', 'categoryTotals', 'categories'));
@@ -585,11 +659,17 @@ class ReportController extends Controller
         $totalSalesPaid = $sales->sum('paid_amount');
         $totalSalesDue = max(0, $totalNetSales - $totalSalesPaid);
 
-        // Sales Returns
-        $salesReturnsQuery = ProductReturn::where('type', 'Sale');
+        // Sales Returns (exclude exchange replacement items where direction = 'out')
+        $salesReturnsQuery = ProductReturn::with(['product', 'variant'])
+            ->where('type', 'Sale')
+            ->where(function ($q) {
+                $q->whereNull('direction')->orWhere('direction', '!=', 'out');
+            });
         if ($from) $salesReturnsQuery->whereDate('return_date', '>=', $from);
         if ($to) $salesReturnsQuery->whereDate('return_date', '<=', $to);
-        $totalSalesRefund = $salesReturnsQuery->sum('refund_amount');
+        if ($request->filled('warehouse_id')) $salesReturnsQuery->where('warehouse_id', $request->warehouse_id);
+        $salesReturnsCollection = $salesReturnsQuery->get();
+        $totalSalesRefund = (float) $salesReturnsCollection->sum('refund_amount');
 
         // 2. Purchases Summary
         $purchasesQuery = Purchase::where('is_cancelled', false);
@@ -603,8 +683,11 @@ class ReportController extends Controller
         $totalPurchasesPaid = $purchases->sum('paid_amount');
         $totalPurchasesDue = max(0, $totalPurchasesCost - $totalPurchasesPaid);
 
-        // Purchase Returns
-        $purchaseReturnsQuery = ProductReturn::where('type', 'Purchase');
+        // Purchase Returns (exclude exchange replacement items received where direction = 'in')
+        $purchaseReturnsQuery = ProductReturn::where('type', 'Purchase')
+            ->where(function ($q) {
+                $q->whereNull('direction')->orWhere('direction', '!=', 'in');
+            });
         if ($from) $purchaseReturnsQuery->whereDate('return_date', '>=', $from);
         if ($to) $purchaseReturnsQuery->whereDate('return_date', '<=', $to);
         $totalPurchaseRefund = $purchaseReturnsQuery->sum('refund_amount');
@@ -613,28 +696,55 @@ class ReportController extends Controller
         $saleItemsQuery = SaleItem::select('sale_items.*')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
             ->join('products', 'sale_items.product_id', '=', 'products.id')
-            ->where('sales.is_held', false);
+            ->where('sales.is_held', false)
+            ->where('sales.is_cancelled', false);
 
         if ($from) $saleItemsQuery->whereDate('sales.sale_date', '>=', $from);
         if ($to) $saleItemsQuery->whereDate('sales.sale_date', '<=', $to);
         if ($request->filled('warehouse_id')) $saleItemsQuery->where('sales.warehouse_id', $request->warehouse_id);
 
-        $saleItems = $saleItemsQuery->with('product')->get();
-        $totalCOGS = 0;
+        $saleItems = $saleItemsQuery->with(['product', 'variant'])->get();
+        $totalCOGS = 0.0;
         foreach ($saleItems as $item) {
-            $totalCOGS += ((float)$item->quantity * (float)($item->product->purchase_price ?? 0));
+            $unitCost = $item->cost_price !== null
+                ? (float) $item->cost_price
+                : ($item->variant
+                    ? (float) $item->variant->lastPurchaseCostPerUnit()
+                    : (float) ($item->product ? $item->product->lastPurchaseCostPerUnit() : 0));
+            $totalCOGS += ((float)$item->quantity) * $unitCost;
         }
+        // Subtract COGS of returned goods since they re-entered inventory
+        $returnedCOGS = 0.0;
+        foreach ($salesReturnsCollection as $ret) {
+            $retQty = (float) ($ret->base_quantity ?: $ret->quantity);
+            $retUnitCost = $ret->variant
+                ? (float) $ret->variant->lastPurchaseCostPerUnit()
+                : (float) ($ret->product ? $ret->product->lastPurchaseCostPerUnit() : 0);
+            $returnedCOGS += $retQty * $retUnitCost;
+        }
+        $totalCOGS = round(max(0.0, $totalCOGS - $returnedCOGS), 2);
 
-        $grossProfit = ($totalNetSales - $totalSalesRefund) - $totalCOGS;
+        $grossProfit = round(($totalNetSales - $totalSalesRefund) - $totalCOGS, 2);
         $grossProfitMargin = $totalNetSales > 0 ? ($grossProfit / $totalNetSales) * 100 : 0;
 
-        // 4. Operating Expenses
+        // 4. Operating Expenses (Expenses table + standalone direct_expense from Finance Payment Out)
         $expensesQuery = Expense::query();
         if ($from) $expensesQuery->whereDate('expense_date', '>=', $from);
         if ($to) $expensesQuery->whereDate('expense_date', '<=', $to);
         $expenses = $expensesQuery->get();
-        $totalExpenses = $expenses->sum('amount');
+        $standaloneDirectExpenses = (float) FinanceTransaction::where('type', 'payment_out')
+            ->where('category', 'direct_expense')
+            ->where(function ($q) {
+                $q->whereNull('reference_number')->orWhere('reference_number', 'not like', 'EXP-%');
+            })
+            ->when($from, fn($q) => $q->whereDate('payment_date', '>=', $from))
+            ->when($to, fn($q) => $q->whereDate('payment_date', '<=', $to))
+            ->sum('amount');
+        $totalExpenses = round((float) $expenses->sum('amount') + $standaloneDirectExpenses, 2);
         $expensesByCategory = $expenses->groupBy('category')->map->sum('amount');
+        if ($standaloneDirectExpenses > 0) {
+            $expensesByCategory['Direct Payment Out'] = ($expensesByCategory['Direct Payment Out'] ?? 0) + $standaloneDirectExpenses;
+        }
 
         // Net Profit
         $netProfit = $grossProfit - $totalExpenses;
@@ -649,7 +759,7 @@ class ReportController extends Controller
         // 6. Current Inventory Valuation (Live)
         $allProducts = Product::all();
         $totalStockUnits = $allProducts->sum('quantity');
-        $totalInventoryCostValue = $allProducts->sum(fn($p) => (float)$p->quantity * (float)$p->purchase_price);
+        $totalInventoryCostValue = $allProducts->sum(fn($p) => (float)$p->quantity * $p->lastPurchaseCostPerUnit());
         $totalInventoryRetailValue = $allProducts->sum(fn($p) => (float)$p->quantity * (float)$p->selling_price);
 
         // 7. Finance Recoveries & Disbursements in Period
@@ -686,27 +796,38 @@ class ReportController extends Controller
         $accounts = Account::where('is_active', true)->get();
         $selectedAccount = $accountId ? Account::find($accountId) : null;
 
-        // Breakdown Cards metrics for this period:
+        // Breakdown Cards metrics for this period (non-cancelled only):
         // 1. Sales Cash In (Paid Amount)
         $salesQuery = Sale::where('is_held', false)
+            ->where('is_cancelled', false)
             ->whereDate('sale_date', '>=', $from)
             ->whereDate('sale_date', '<=', $to);
+        if ($selectedAccount) {
+            $salesQuery->where('account_id', $selectedAccount->id);
+        }
         $totalSalesCash = (float) (clone $salesQuery)->sum('paid_amount');
         $totalSalesCount = (clone $salesQuery)->count();
 
         // 2. Purchases Cash Paid
-        $purchasesQuery = Purchase::whereDate('purchase_date', '>=', $from)
+        $purchasesQuery = Purchase::where('is_cancelled', false)
+            ->whereDate('purchase_date', '>=', $from)
             ->whereDate('purchase_date', '<=', $to);
+        if ($selectedAccount) {
+            $purchasesQuery->where('account_id', $selectedAccount->id);
+        }
         $totalPurchasesCash = (float) (clone $purchasesQuery)->sum('paid_amount');
         $totalPurchasesCount = (clone $purchasesQuery)->count();
 
         // 3. Operating Expenses
         $expensesQuery = Expense::whereDate('expense_date', '>=', $from)
             ->whereDate('expense_date', '<=', $to);
+        if ($selectedAccount) {
+            $expensesQuery->where('account_id', $selectedAccount->id);
+        }
         $totalExpenses = (float) (clone $expensesQuery)->sum('amount');
         $totalExpensesCount = (clone $expensesQuery)->count();
 
-        // 4. Payment In (Customer Recovery / Direct Income)
+        // 4. Payment In (All inflows via FinanceTransaction)
         $paymentInQuery = FinanceTransaction::where('type', 'payment_in')
             ->whereDate('payment_date', '>=', $from)
             ->whereDate('payment_date', '<=', $to);
@@ -716,7 +837,7 @@ class ReportController extends Controller
         $totalPaymentIn = (float) (clone $paymentInQuery)->sum('amount');
         $totalPaymentInCount = (clone $paymentInQuery)->count();
 
-        // 5. Payment Out (Supplier Payment / Direct Payment)
+        // 5. Payment Out (All outflows via FinanceTransaction)
         $paymentOutQuery = FinanceTransaction::where('type', 'payment_out')
             ->whereDate('payment_date', '>=', $from)
             ->whereDate('payment_date', '<=', $to);
@@ -726,44 +847,36 @@ class ReportController extends Controller
         $totalPaymentOut = (float) (clone $paymentOutQuery)->sum('amount');
         $totalPaymentOutCount = (clone $paymentOutQuery)->count();
 
-        // Calculate Opening Balance prior to $from
-        $openingBalance = 0;
+        // Calculate Opening Balance prior to $from strictly from Account opening_balance + FinanceTransaction
+        // (FinanceTransaction is the single source of truth for all cash movements — never double-count Sale/Purchase/Expense!).
+        $openingBalance = 0.0;
         if ($selectedAccount) {
             $openingBalance = (float) $selectedAccount->opening_balance;
-            $priorIn = FinanceTransaction::where(function($q) use ($selectedAccount) {
-                $q->where('account_id', $selectedAccount->id)->where('type', 'payment_in');
-            })->orWhere(function($q) use ($selectedAccount) {
-                $q->where('to_account_id', $selectedAccount->id)->where('type', 'transfer');
+            $priorIn = (float) FinanceTransaction::where(function ($outer) use ($selectedAccount) {
+                $outer->where(function ($q) use ($selectedAccount) {
+                    $q->where('account_id', $selectedAccount->id)->where('type', 'payment_in');
+                })->orWhere(function ($q) use ($selectedAccount) {
+                    $q->where('to_account_id', $selectedAccount->id)->where('type', 'transfer');
+                });
             })->whereDate('payment_date', '<', $from)->sum('amount');
 
-            $priorOut = FinanceTransaction::where(function($q) use ($selectedAccount) {
-                $q->where('account_id', $selectedAccount->id)->whereIn('type', ['payment_out', 'transfer']);
-            })->whereDate('payment_date', '<', $from)->sum('amount');
+            $priorOut = (float) FinanceTransaction::where('account_id', $selectedAccount->id)
+                ->whereIn('type', ['payment_out', 'transfer'])
+                ->whereDate('payment_date', '<', $from)
+                ->sum('amount');
 
-            // For primary cash account, also include prior cash sales, purchases, expenses
-            if ($selectedAccount->id == 1 || str_contains(strtolower($selectedAccount->name), 'cash')) {
-                $priorSales = Sale::where('is_held', false)->whereDate('sale_date', '<', $from)->sum('paid_amount');
-                $priorPurchases = Purchase::whereDate('purchase_date', '<', $from)->sum('paid_amount');
-                $priorExp = Expense::whereDate('expense_date', '<', $from)->sum('amount');
-                $openingBalance += ($priorSales - $priorPurchases - $priorExp);
-            }
-
-            $openingBalance += ($priorIn - $priorOut);
+            $openingBalance = round($openingBalance + $priorIn - $priorOut, 2);
         } else {
             $openingBalance = (float) Account::sum('opening_balance');
-            $priorIn = FinanceTransaction::where('type', 'payment_in')->whereDate('payment_date', '<', $from)->sum('amount');
-            $priorOut = FinanceTransaction::where('type', 'payment_out')->whereDate('payment_date', '<', $from)->sum('amount');
-            $priorSales = Sale::where('is_held', false)->whereDate('sale_date', '<', $from)->sum('paid_amount');
-            $priorPurchases = Purchase::whereDate('purchase_date', '<', $from)->sum('paid_amount');
-            $priorExp = Expense::whereDate('expense_date', '<', $from)->sum('amount');
+            $priorIn = (float) FinanceTransaction::where('type', 'payment_in')->whereDate('payment_date', '<', $from)->sum('amount');
+            $priorOut = (float) FinanceTransaction::where('type', 'payment_out')->whereDate('payment_date', '<', $from)->sum('amount');
 
-            $openingBalance += ($priorIn + $priorSales) - ($priorOut + $priorPurchases + $priorExp);
+            $openingBalance = round($openingBalance + $priorIn - $priorOut, 2);
         }
 
-        // Fetch and merge all transactions for the register
+        // Fetch all cash register entries strictly from FinanceTransaction (no duplicate Sale/Purchase/Expense rows)
         $entries = collect();
 
-        // 1. Finance Transactions
         $financeQuery = FinanceTransaction::with(['account', 'toAccount', 'customer', 'supplier', 'user'])
             ->whereDate('payment_date', '>=', $from)
             ->whereDate('payment_date', '<=', $to);
@@ -779,20 +892,48 @@ class ReportController extends Controller
             $isCredit = false;
             $isDebit = false;
             $amt = (float)$tx->amount;
+            $badge = 'Transaction';
+            $badgeColor = 'secondary';
 
             if ($tx->type === 'payment_in') {
                 $isCredit = true;
-                $desc = 'Recovery: ' . ($tx->customer->name ?? 'Customer');
-                if ($tx->category === 'direct_income') {
+                $badge = 'Payment In';
+                $badgeColor = 'success';
+                if ($tx->category === 'pos_sale') {
+                    $badge = 'Sale';
+                    $badgeColor = 'primary';
+                    $desc = 'Sale to ' . ($tx->customer->name ?? 'Walk-in Customer');
+                } elseif ($tx->category === 'direct_income') {
                     $desc = 'Income: ' . ($tx->notes ?: 'Direct Inflow');
+                } elseif ($tx->category === 'supplier_return') {
+                    $badge = 'Purchase Return';
+                    $badgeColor = 'info';
+                    $desc = 'Return Refund: ' . ($tx->supplier->name ?? 'Supplier');
+                } else {
+                    $desc = 'Recovery: ' . ($tx->customer->name ?? ($tx->notes ?: 'Customer'));
                 }
             } elseif ($tx->type === 'payment_out') {
                 $isDebit = true;
-                $desc = 'Payment: ' . ($tx->supplier->name ?? 'Supplier');
+                $badge = 'Payment Out';
+                $badgeColor = 'danger';
                 if ($tx->category === 'direct_expense') {
-                    $desc = 'Payment: ' . ($tx->notes ?: 'Direct Outflow');
+                    $badge = 'Expense';
+                    $badgeColor = 'warning';
+                    $desc = $tx->notes ?: 'Direct Expense';
+                } elseif ($tx->category === 'customer_return') {
+                    $badge = 'Sale Return';
+                    $badgeColor = 'warning';
+                    $desc = 'Refund to ' . ($tx->customer->name ?? 'Customer');
+                } elseif ($tx->purchase_id) {
+                    $badge = 'Purchase';
+                    $badgeColor = 'dark';
+                    $desc = 'Purchase from ' . ($tx->supplier->name ?? 'Supplier');
+                } else {
+                    $desc = 'Payment: ' . ($tx->supplier->name ?? ($tx->notes ?: 'Supplier'));
                 }
             } elseif ($tx->type === 'transfer') {
+                $badge = 'Transfer';
+                $badgeColor = 'info';
                 if ($selectedAccount) {
                     if ($tx->to_account_id == $selectedAccount->id) {
                         $isCredit = true;
@@ -812,8 +953,8 @@ class ReportController extends Controller
                 'sort_key' => $tx->payment_date->format('Y-m-d') . ' ' . $tx->created_at->format('H:i:s'),
                 'voucher' => $tx->voucher_number,
                 'url' => route('admin.finance.voucher', $tx->id),
-                'badge' => $tx->type === 'payment_in' ? 'Payment In' : ($tx->type === 'payment_out' ? 'Payment Out' : 'Transfer'),
-                'badge_color' => $tx->type === 'payment_in' ? 'success' : ($tx->type === 'payment_out' ? 'danger' : 'info'),
+                'badge' => $badge,
+                'badge_color' => $badgeColor,
                 'party' => $desc,
                 'account' => $tx->account->name ?? 'Cash',
                 'method' => $tx->payment_method,
@@ -821,82 +962,6 @@ class ReportController extends Controller
                 'credit' => $isCredit ? $amt : 0,
                 'debit' => $isDebit ? $amt : 0,
             ]);
-        }
-
-        // 2. Sales (Paid Cash)
-        if (!$selectedAccount || $selectedAccount->id == 1 || str_contains(strtolower($selectedAccount->name), 'cash')) {
-            $sales = Sale::with('customer')
-                ->where('is_held', false)
-                ->where('paid_amount', '>', 0)
-                ->whereDate('sale_date', '>=', $from)
-                ->whereDate('sale_date', '<=', $to)
-                ->get();
-
-            foreach ($sales as $sale) {
-                $entries->push([
-                    'date' => \Carbon\Carbon::parse($sale->sale_date)->format('Y-m-d'),
-                    'time' => $sale->created_at ? $sale->created_at->format('H:i') : '12:00',
-                    'sort_key' => \Carbon\Carbon::parse($sale->sale_date)->format('Y-m-d') . ' ' . ($sale->created_at ? $sale->created_at->format('H:i:s') : '12:00:00'),
-                    'voucher' => $sale->invoice_number,
-                    'url' => route('admin.sales.invoice', $sale->id),
-                    'badge' => 'Sale',
-                    'badge_color' => 'primary',
-                    'party' => 'Sale to ' . ($sale->customer->name ?? 'Walk-in Customer'),
-                    'account' => 'Cash Counter',
-                    'method' => $sale->payment_method ?: 'Cash',
-                    'ref' => $sale->invoice_number,
-                    'credit' => (float)$sale->paid_amount,
-                    'debit' => 0,
-                ]);
-            }
-
-            // 3. Purchases (Paid Cash)
-            $purchases = Purchase::with('supplier')
-                ->where('paid_amount', '>', 0)
-                ->whereDate('purchase_date', '>=', $from)
-                ->whereDate('purchase_date', '<=', $to)
-                ->get();
-
-            foreach ($purchases as $pur) {
-                $entries->push([
-                    'date' => \Carbon\Carbon::parse($pur->purchase_date)->format('Y-m-d'),
-                    'time' => $pur->created_at ? $pur->created_at->format('H:i') : '12:00',
-                    'sort_key' => \Carbon\Carbon::parse($pur->purchase_date)->format('Y-m-d') . ' ' . ($pur->created_at ? $pur->created_at->format('H:i:s') : '12:00:00'),
-                    'voucher' => $pur->purchase_number,
-                    'url' => route('admin.purchases.show', $pur->id),
-                    'badge' => 'Purchase',
-                    'badge_color' => 'dark',
-                    'party' => 'Purchase from ' . ($pur->supplier->name ?? 'Supplier'),
-                    'account' => 'Cash Counter',
-                    'method' => 'Cash',
-                    'ref' => $pur->purchase_number,
-                    'credit' => 0,
-                    'debit' => (float)$pur->paid_amount,
-                ]);
-            }
-
-            // 4. Operating Expenses
-            $expenses = Expense::whereDate('expense_date', '>=', $from)
-                ->whereDate('expense_date', '<=', $to)
-                ->get();
-
-            foreach ($expenses as $exp) {
-                $entries->push([
-                    'date' => \Carbon\Carbon::parse($exp->expense_date)->format('Y-m-d'),
-                    'time' => $exp->created_at ? $exp->created_at->format('H:i') : '12:00',
-                    'sort_key' => \Carbon\Carbon::parse($exp->expense_date)->format('Y-m-d') . ' ' . ($exp->created_at ? $exp->created_at->format('H:i:s') : '12:00:00'),
-                    'voucher' => 'EXP-' . str_pad($exp->id, 5, '0', STR_PAD_LEFT),
-                    'url' => route('admin.expenses.index'),
-                    'badge' => 'Expense',
-                    'badge_color' => 'warning',
-                    'party' => $exp->category . ($exp->description ? ': ' . $exp->description : ''),
-                    'account' => 'Cash Counter',
-                    'method' => 'Cash',
-                    'ref' => 'EXP#' . $exp->id,
-                    'credit' => 0,
-                    'debit' => (float)$exp->amount,
-                ]);
-            }
         }
 
         // Sort entries by date & time
@@ -947,9 +1012,15 @@ class ReportController extends Controller
             $from = $request->from;
             $to = $request->to;
 
-            // Fetch sales for this customer
+            // Fetch non-cancelled sales for this customer
+            $allCustomerSaleIds = Sale::where('customer_id', $selectedCustomer->id)
+                ->where('is_held', false)
+                ->where('is_cancelled', false)
+                ->pluck('id');
+
             $sales = Sale::where('customer_id', $selectedCustomer->id)
                 ->where('is_held', false)
+                ->where('is_cancelled', false)
                 ->when($from, fn($q) => $q->whereDate('sale_date', '>=', $from))
                 ->when($to, fn($q) => $q->whereDate('sale_date', '<=', $to))
                 ->orderBy('sale_date')
@@ -963,33 +1034,62 @@ class ReportController extends Controller
                 ->orderBy('payment_date')
                 ->get();
 
-            // Fetch sales returns for this customer
+            // Fetch ONLY ledger-settled (non-cash) sales returns & exchanges (including new returns with reference_id = 0)
             $salesReturns = ProductReturn::where('type', 'Sale')
-                ->whereIn('reference_id', Sale::where('customer_id', $selectedCustomer->id)->pluck('id'))
+                ->whereNull('account_id')
+                ->where(function ($q) use ($selectedCustomer, $allCustomerSaleIds) {
+                    $q->where('customer_id', $selectedCustomer->id);
+                    if ($allCustomerSaleIds->isNotEmpty()) {
+                        $q->orWhereIn('reference_id', $allCustomerSaleIds);
+                    }
+                })
                 ->when($from, fn($q) => $q->whereDate('return_date', '>=', $from))
                 ->when($to, fn($q) => $q->whereDate('return_date', '<=', $to))
                 ->with('product')
                 ->get();
 
+            // Derive true initial opening balance (before all recorded transactions) so ledger ALWAYS reconciles with customer.balance
+            $allSalesDue = (float) Sale::where('customer_id', $selectedCustomer->id)
+                ->where('is_held', false)
+                ->where('is_cancelled', false)
+                ->sum(DB::raw('total - paid_amount'));
+            $allPayments = (float) Payment::where('paymentable_type', Customer::class)
+                ->where('paymentable_id', $selectedCustomer->id)
+                ->sum('amount');
+            $allLedgerReturns = ProductReturn::where('type', 'Sale')
+                ->whereNull('account_id')
+                ->where(function ($q) use ($selectedCustomer, $allCustomerSaleIds) {
+                    $q->where('customer_id', $selectedCustomer->id);
+                    if ($allCustomerSaleIds->isNotEmpty()) {
+                        $q->orWhereIn('reference_id', $allCustomerSaleIds);
+                    }
+                })->get();
+            $allReturnsNetEffect = 0.0;
+            foreach ($allLedgerReturns as $r) {
+                $allReturnsNetEffect += ($r->direction === 'out') ? (float) $r->refund_amount : -(float) $r->refund_amount;
+            }
+            $initialOpeningBalance = round((float) $selectedCustomer->balance - ($allSalesDue - $allPayments + $allReturnsNetEffect), 2);
+
             // Calculate Opening Balance prior to $from if $from is specified
-            $openingBalance = 0;
+            $openingBalance = $initialOpeningBalance;
             if ($from) {
-                $priorSalesDue = Sale::where('customer_id', $selectedCustomer->id)
+                $priorSalesDue = (float) Sale::where('customer_id', $selectedCustomer->id)
                     ->where('is_held', false)
+                    ->where('is_cancelled', false)
                     ->whereDate('sale_date', '<', $from)
                     ->sum(DB::raw('total - paid_amount'));
 
-                $priorPayments = Payment::where('paymentable_type', Customer::class)
+                $priorPayments = (float) Payment::where('paymentable_type', Customer::class)
                     ->where('paymentable_id', $selectedCustomer->id)
                     ->whereDate('payment_date', '<', $from)
                     ->sum('amount');
 
-                $priorReturns = ProductReturn::where('type', 'Sale')
-                    ->whereIn('reference_id', Sale::where('customer_id', $selectedCustomer->id)->pluck('id'))
-                    ->whereDate('return_date', '<', $from)
-                    ->sum('refund_amount');
+                $priorReturnsNet = 0.0;
+                foreach ($allLedgerReturns->filter(fn($r) => $r->return_date < $from) as $r) {
+                    $priorReturnsNet += ($r->direction === 'out') ? (float) $r->refund_amount : -(float) $r->refund_amount;
+                }
 
-                $openingBalance = (float) ($priorSalesDue - $priorPayments - $priorReturns);
+                $openingBalance = round($initialOpeningBalance + $priorSalesDue - $priorPayments + $priorReturnsNet, 2);
             }
 
             // Map entries
@@ -1024,16 +1124,17 @@ class ReportController extends Controller
             }
 
             foreach ($salesReturns as $ret) {
+                $isReplacementGiven = ($ret->direction === 'out');
                 $entries->push([
                     'date' => $ret->return_date,
                     'created_at' => $ret->created_at,
-                    'type' => 'Sales Return',
-                    'ref' => 'RET-' . str_pad($ret->id, 5, '0', STR_PAD_LEFT),
+                    'type' => $isReplacementGiven ? 'Exchange Given' : 'Sales Return',
+                    'ref' => $ret->return_number ?: ('RET-' . str_pad($ret->id, 5, '0', STR_PAD_LEFT)),
                     'url' => null,
-                    'description' => 'Sales Return (' . ($ret->product->name ?? 'Product') . ' x ' . $ret->quantity . ')' . ($ret->reason ? ' - ' . $ret->reason : ''),
-                    'debit' => 0.00,
-                    'credit' => (float) $ret->refund_amount,
-                    'payment_method' => 'Refund',
+                    'description' => ($isReplacementGiven ? 'Exchange Replacement' : 'Sales Return') . ' (' . ($ret->product->name ?? 'Product') . ' x ' . $ret->quantity . ')' . ($ret->reason ? ' - ' . $ret->reason : ''),
+                    'debit' => $isReplacementGiven ? (float) $ret->refund_amount : 0.00,
+                    'credit' => $isReplacementGiven ? 0.00 : (float) $ret->refund_amount,
+                    'payment_method' => 'Ledger Adjust',
                 ]);
             }
 
@@ -1096,8 +1197,13 @@ class ReportController extends Controller
             $from = $request->from;
             $to = $request->to;
 
-            // Purchases
+            // Non-cancelled Purchases
+            $allSupplierPurchaseIds = Purchase::where('supplier_id', $selectedSupplier->id)
+                ->where('is_cancelled', false)
+                ->pluck('id');
+
             $purchases = Purchase::where('supplier_id', $selectedSupplier->id)
+                ->where('is_cancelled', false)
                 ->when($from, fn($q) => $q->whereDate('purchase_date', '>=', $from))
                 ->when($to, fn($q) => $q->whereDate('purchase_date', '<=', $to))
                 ->orderBy('purchase_date')
@@ -1111,32 +1217,60 @@ class ReportController extends Controller
                 ->orderBy('payment_date')
                 ->get();
 
-            // Purchase returns
+            // ONLY ledger-settled (non-cash) purchase returns & exchanges (including new returns with reference_id = 0)
             $purchaseReturns = ProductReturn::where('type', 'Purchase')
-                ->whereIn('reference_id', Purchase::where('supplier_id', $selectedSupplier->id)->pluck('id'))
+                ->whereNull('account_id')
+                ->where(function ($q) use ($selectedSupplier, $allSupplierPurchaseIds) {
+                    $q->where('supplier_id', $selectedSupplier->id);
+                    if ($allSupplierPurchaseIds->isNotEmpty()) {
+                        $q->orWhereIn('reference_id', $allSupplierPurchaseIds);
+                    }
+                })
                 ->when($from, fn($q) => $q->whereDate('return_date', '>=', $from))
                 ->when($to, fn($q) => $q->whereDate('return_date', '<=', $to))
                 ->with('product')
                 ->get();
 
+            // Derive true initial opening balance so Vendor Ledger ALWAYS reconciles with supplier.balance
+            $allPurchasesDue = (float) Purchase::where('supplier_id', $selectedSupplier->id)
+                ->where('is_cancelled', false)
+                ->sum(DB::raw('total_cost - paid_amount'));
+            $allPayments = (float) Payment::where('paymentable_type', Supplier::class)
+                ->where('paymentable_id', $selectedSupplier->id)
+                ->sum('amount');
+            $allLedgerReturns = ProductReturn::where('type', 'Purchase')
+                ->whereNull('account_id')
+                ->where(function ($q) use ($selectedSupplier, $allSupplierPurchaseIds) {
+                    $q->where('supplier_id', $selectedSupplier->id);
+                    if ($allSupplierPurchaseIds->isNotEmpty()) {
+                        $q->orWhereIn('reference_id', $allSupplierPurchaseIds);
+                    }
+                })->get();
+            $allReturnsNetEffect = 0.0;
+            foreach ($allLedgerReturns as $r) {
+                $allReturnsNetEffect += ($r->direction === 'in') ? (float) $r->refund_amount : -(float) $r->refund_amount;
+            }
+            $initialOpeningBalance = round((float) $selectedSupplier->balance - ($allPurchasesDue - $allPayments + $allReturnsNetEffect), 2);
+
             // Opening balance calculation
-            $openingBalance = 0;
+            $openingBalance = $initialOpeningBalance;
             if ($from) {
-                $priorPurchasesDue = Purchase::where('supplier_id', $selectedSupplier->id)
+                $priorPurchasesDue = (float) Purchase::where('supplier_id', $selectedSupplier->id)
+                    ->where('is_cancelled', false)
                     ->whereDate('purchase_date', '<', $from)
                     ->sum(DB::raw('total_cost - paid_amount'));
 
-                $priorPayments = Payment::where('paymentable_type', Supplier::class)
+                $priorPayments = (float) Payment::where('paymentable_type', Supplier::class)
                     ->where('paymentable_id', $selectedSupplier->id)
                     ->whereDate('payment_date', '<', $from)
                     ->sum('amount');
 
-                $priorReturns = ProductReturn::where('type', 'Purchase')
-                    ->whereIn('reference_id', Purchase::where('supplier_id', $selectedSupplier->id)->pluck('id'))
-                    ->whereDate('return_date', '<', $from)
-                    ->sum('refund_amount');
+                $priorReturnsNet = 0.0;
+                foreach ($allLedgerReturns->filter(fn($r) => $r->return_date < $from) as $r) {
+                    $priorReturnsNet += ($r->direction === 'in') ? (float) $r->refund_amount : -(float) $r->refund_amount;
+                }
 
-                $openingBalance = (float) ($priorPurchasesDue - $priorPayments - $priorReturns);
+                $openingBalance = round($initialOpeningBalance + $priorPurchasesDue - $priorPayments + $priorReturnsNet, 2);
             }
 
             $entries = collect();
@@ -1170,16 +1304,17 @@ class ReportController extends Controller
             }
 
             foreach ($purchaseReturns as $ret) {
+                $isReplacementReceived = ($ret->direction === 'in');
                 $entries->push([
                     'date' => $ret->return_date,
                     'created_at' => $ret->created_at,
-                    'type' => 'Purchase Return',
-                    'ref' => 'RET-' . str_pad($ret->id, 5, '0', STR_PAD_LEFT),
+                    'type' => $isReplacementReceived ? 'Exchange Received' : 'Purchase Return',
+                    'ref' => $ret->return_number ?: ('RET-' . str_pad($ret->id, 5, '0', STR_PAD_LEFT)),
                     'url' => null,
-                    'description' => 'Purchase Return Refund (' . ($ret->product->name ?? 'Product') . ' x ' . $ret->quantity . ')' . ($ret->reason ? ' - ' . $ret->reason : ''),
-                    'credit' => 0.00,
-                    'debit' => (float) $ret->refund_amount,
-                    'payment_method' => 'Refund',
+                    'description' => ($isReplacementReceived ? 'Exchange Replacement' : 'Purchase Return') . ' (' . ($ret->product->name ?? 'Product') . ' x ' . $ret->quantity . ')' . ($ret->reason ? ' - ' . $ret->reason : ''),
+                    'credit' => $isReplacementReceived ? (float) $ret->refund_amount : 0.00,
+                    'debit' => $isReplacementReceived ? 0.00 : (float) $ret->refund_amount,
+                    'payment_method' => 'Ledger Adjust',
                 ]);
             }
 

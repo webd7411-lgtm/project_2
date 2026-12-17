@@ -155,8 +155,36 @@ class ProductController extends Controller
 
     public function destroy(Product $product)
     {
+        if ($this->productIsInUse($product)) {
+            return back()->with('error', 'Yeh product delete nahi ho sakta: is ka stock mojood hai ya yeh kisi sale / purchase / return / GRN me use ho chuka hai. Sirf wohi product delete karein jo kabhi use nahi hua.');
+        }
+
         $product->delete();
         return redirect()->route('admin.products.index')->with('success', 'Product deleted successfully.');
+    }
+
+    /**
+     * Product delete sirf tab allowed hai jab us ka koi transaction record na ho
+     * aur stock bhi 0 ho. Warna sale/purchase history cascade delete ho jati hai.
+     */
+    protected function productIsInUse(Product $product): bool
+    {
+        if (abs((float) $product->quantity) > 0.00001) {
+            return true;
+        }
+
+        if ($product->warehouseStock()->where('quantity', '!=', 0)->exists()) {
+            return true;
+        }
+
+        foreach (['sale_items', 'purchase_items', 'product_returns', 'stock_adjustments', 'goods_receipt_items'] as $table) {
+            if (\Illuminate\Support\Facades\Schema::hasTable($table)
+                && \Illuminate\Support\Facades\DB::table($table)->where('product_id', $product->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function stockHistory(Product $product)
@@ -197,6 +225,7 @@ class ProductController extends Controller
                 'min_stock_alert' => (float) $product->min_stock_alert,
                 'unit' => $product->unit ?? 'pc',
                 'purchase_price' => (float) $product->purchase_price,
+                'last_purchase_cost' => $product->lastPurchaseCostPerUnit(),
                 'selling_price' => (float) $product->selling_price,
                 'show_url' => route('admin.products.show', $product),
             ],

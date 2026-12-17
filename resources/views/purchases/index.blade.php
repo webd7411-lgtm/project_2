@@ -38,11 +38,11 @@
                         <td>{{ number_format($purchase->total_cost, 2) }}</td>
                         <td>{{ number_format($purchase->paid_amount, 2) }}</td>
                         <td class="text-center small">
-                            <span class="text-success fw-semibold">{{ $purchase->received_quantity + 0 }}</span>
+                            <span class="text-success fw-semibold">{{ fmt_qty($purchase->received_quantity) }}</span>
                             <span class="text-muted">/</span>
-                            <span class="fw-semibold">{{ $purchase->ordered_quantity + 0 }}</span>
+                            <span class="fw-semibold">{{ fmt_qty($purchase->ordered_quantity) }}</span>
                             @if($purchase->pending_quantity > 0)
-                                <div class="text-danger" style="font-size:0.72rem;">Pending {{ $purchase->pending_quantity + 0 }}</div>
+                                <div class="text-danger" style="font-size:0.72rem;">Pending {{ fmt_qty($purchase->pending_quantity) }}</div>
                             @endif
                         </td>
                         <td>

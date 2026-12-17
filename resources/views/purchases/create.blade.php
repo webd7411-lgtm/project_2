@@ -73,7 +73,7 @@
                                                 data-product-type="{{ $p->product_type ?? 'normal' }}"
                                                 data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'purchase_price' => (float) $v->purchase_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                 data-sub-cost="{{ (float)($p->sub_unit_purchase_price ?: ($p->purchase_price * ($p->conversion_factor ?: 1))) }}">
-                                            {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
+                                            {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ fmt_qty($p->quantity) }} {{ $p->unit ?: 'pc' }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -210,7 +210,7 @@
             var price = parseFloat(row.querySelector('.cost-price').value) || 0;
             var rowTotal = qty * price;
             total += rowTotal;
-            row.querySelector('.row-total').textContent = rowTotal.toFixed(2);
+            row.querySelector('.row-total').textContent = window.fmtNum(rowTotal);
 
             // Update stock preview text
             var prodSelect = row.querySelector('.product-select');
@@ -237,7 +237,7 @@
         var discountEl = document.getElementById('purchase_discount');
         var billDiscount = discountEl ? (parseFloat(discountEl.value) || 0) : 0;
         var payable = Math.max(0, total - billDiscount);
-        document.getElementById('totalCost').textContent = payable.toFixed(2);
+        document.getElementById('totalCost').textContent = window.fmtNum(payable);
         document.getElementById('totalCostInput').value = payable.toFixed(2);
         total = payable;
 
@@ -307,7 +307,7 @@
         unitSelect.innerHTML = html;
 
         // Set default price
-        costInput.value = basePrice.toFixed(2);
+        costInput.value = window.fmtNum(basePrice);
     }
 
     document.getElementById('addItem').addEventListener('click', function() {
@@ -328,7 +328,7 @@
                                     data-product-type="{{ $p->product_type ?? 'normal' }}"
                                     data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'purchase_price' => (float) $v->purchase_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                     data-sub-cost="{{ (float)($p->sub_unit_purchase_price ?: ($p->purchase_price * ($p->conversion_factor ?: 1))) }}">
-                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
+                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ fmt_qty($p->quantity) }} {{ $p->unit ?: 'pc' }}
                             </option>
                         @endforeach
                     </select>
@@ -384,7 +384,7 @@
                 var chosen = this.options[this.selectedIndex];
                 if (chosen && chosen.value) {
                     var price = parseFloat(chosen.getAttribute('data-purchase-price')) || 0;
-                    if (price > 0) row.querySelector('.cost-price').value = price.toFixed(2);
+                    if (price > 0) row.querySelector('.cost-price').value = window.fmtNum(price);
                 }
                 calculateTotal();
             });
@@ -399,9 +399,9 @@
                 var subCost = parseFloat(opt.getAttribute('data-sub-cost')) || 0;
 
                 if (subUnit && this.value.toLowerCase() === subUnit.toLowerCase()) {
-                    row.querySelector('.cost-price').value = subCost.toFixed(2);
+                    row.querySelector('.cost-price').value = window.fmtNum(subCost);
                 } else {
-                    row.querySelector('.cost-price').value = basePrice.toFixed(2);
+                    row.querySelector('.cost-price').value = window.fmtNum(basePrice);
                 }
             }
             calculateTotal();

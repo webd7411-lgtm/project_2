@@ -107,7 +107,7 @@
                         <td class="fw-semibold font-monospace">{{ $purchase->purchase_number }}</td>
                         <td>{{ $purchase->supplier->name ?? '-' }}</td>
                         <td class="small">{{ \Carbon\Carbon::parse($purchase->purchase_date)->format('d M Y') }}</td>
-                        <td class="text-end">{{ $purchase->ordered_quantity + 0 }}</td>
+                        <td class="text-end">{{ fmt_qty($purchase->ordered_quantity) }}</td>
                         <td class="text-center"><span class="badge bg-{{ $purchase->status_color }}">{{ $purchase->status_label }}</span></td>
                     </tr>
                     @empty

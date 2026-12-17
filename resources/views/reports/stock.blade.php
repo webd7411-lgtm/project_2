@@ -215,7 +215,7 @@
                         @forelse($products as $index => $product)
                             @php
                                 $displayQty = $selectedWarehouse ? $product->stockInWarehouse($selectedWarehouse) : $product->quantity;
-                                $costValuation = (float)$displayQty * (float)$product->purchase_price;
+                                $costValuation = (float)$displayQty * $product->lastPurchaseCostPerUnit();
                                 $retailValuation = (float)$displayQty * (float)$product->selling_price;
                             @endphp
                             <tr class="{{ $displayQty <= 0 ? 'table-danger' : ($displayQty <= $product->min_stock_alert ? 'table-warning' : '') }}">
@@ -223,7 +223,7 @@
                                 <td>
                                     <div class="fw-semibold text-dark">{{ $product->name }}</div>
                                     @if($product->isSet())
-                                        <span class="badge badge-soft-info">Set: 1 {{ $product->sub_unit ?: 'Set' }} = {{ $product->conversion_factor + 0 }} {{ $product->unit ?: 'pc' }}</span>
+                                        <span class="badge badge-soft-info">Set: 1 {{ $product->sub_unit ?: 'Set' }} = {{ fmt_qty($product->conversion_factor) }} {{ $product->unit ?: 'pc' }}</span>
                                     @elseif($product->isVolume())
                                         <span class="badge badge-soft-primary">Volume-Based</span>
                                     @endif
@@ -249,10 +249,10 @@
                                         {{ $product->unit ?: 'pc' }}
                                     </span>
                                     @if($product->hasSubUnit())
-                                        <div class="text-muted" style="font-size: 0.68rem;">1 {{ $product->sub_unit }} = {{ $product->conversion_factor + 0 }} {{ $product->unit ?: 'pc' }}</div>
+                                        <div class="text-muted" style="font-size: 0.68rem;">1 {{ $product->sub_unit }} = {{ fmt_qty($product->conversion_factor) }} {{ $product->unit ?: 'pc' }}</div>
                                     @endif
                                 </td>
-                                <td class="text-end small">Rs. {{ number_format($product->purchase_price, 2) }}</td>
+                                <td class="text-end small">Rs. {{ number_format($product->lastPurchaseCostPerUnit(), 2) }}</td>
                                 <td class="text-end fw-semibold text-dark small">Rs. {{ number_format($product->selling_price, 2) }}</td>
                                 <td class="text-center">
                                     <span class="fw-bold fs-6 {{ $displayQty <= 0 ? 'text-danger' : ($displayQty <= $product->min_stock_alert ? 'text-warning' : 'text-success') }}">
@@ -268,7 +268,7 @@
                                     @if($product->isVolume())
                                         <div class="mt-1">
                                             @foreach($product->activeVariants as $v)
-                                                <div class="text-muted" style="font-size: 0.7rem;">{{ $v->name }}: <strong>{{ $v->quantity + 0 }}</strong></div>
+                                                <div class="text-muted" style="font-size: 0.7rem;">{{ $v->name }}: <strong>{{ fmt_qty($v->quantity) }}</strong></div>
                                             @endforeach
                                         </div>
                                     @endif
@@ -454,7 +454,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     subtitleEl.textContent = `${p.name} • ${p.category} (${p.brand})`;
                     stockEl.innerHTML = `<span class="${p.quantity <= p.min_stock_alert ? 'text-danger' : 'text-success'}">${p.quantity} ${p.unit}</span>`;
                     barcodeEl.textContent = p.barcode || 'N/A';
-                    costEl.textContent = `Rs. ${Number(p.purchase_price).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                    costEl.textContent = `Rs. ${Number(p.last_purchase_cost ?? p.purchase_price).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
                     priceEl.textContent = `Rs. ${Number(p.selling_price).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
                     if (fullLinkEl && p.show_url) {
                         fullLinkEl.href = p.show_url;

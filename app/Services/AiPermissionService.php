@@ -157,6 +157,13 @@ class AiPermissionService
                 'has_limit'   => false,
                 'default'     => true,
             ],
+            'create_test_products' => [
+                'label'       => 'Create Test Products',
+                'description' => 'Add up to 20 generated placeholder products for testing.',
+                'icon'        => 'bi-boxes',
+                'has_limit'   => false,
+                'default'     => true,
+            ],
             'update_customer' => [
                 'label'       => 'Edit Customer',
                 'description' => 'Change an existing customer\'s name, phone or address.',
@@ -315,10 +322,62 @@ class AiPermissionService
     }
 
     /**
-     * Check if AI is allowed to read a specific business context scope.
+     * Map each AI read scope to the user role permissions required to view it.
+     * A non-admin user must have at least one of the listed role permissions
+     * AND the global AI read scope must be enabled.
      */
-    public function canRead(string $scope): bool
+    public static function readScopeRolePermissions(): array
     {
+        return [
+            'sales'        => ['sales', 'reports'],
+            'purchases'    => ['purchases', 'reports'],
+            'product_cost' => ['purchases'],
+            'expenses'     => ['expenses', 'finance'],
+            'customers'    => ['customers', 'sales'],
+            'suppliers'    => ['suppliers', 'purchases'],
+            'accounts'     => ['finance', 'reports'],
+            'stock'        => ['products', 'warehouses'],
+        ];
+    }
+
+    /**
+     * Check if AI is allowed to read a specific business context scope
+     * strictly within the given user's own role permissions.
+     */
+    public function canReadForUser(?User $user, string $scope): bool
+    {
+        if (! $user || ! $this->canUseAssistant($user)) {
+            return false;
+        }
+
+        $config = $this->config();
+        if (empty($config['read'][$scope])) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        $required = self::readScopeRolePermissions()[$scope] ?? [];
+        if (empty($required)) {
+            return false;
+        }
+
+        return $user->hasAnyPermission($required);
+    }
+
+    /**
+     * Check if AI is allowed to read a specific business context scope.
+     * Automatically enforces the current authenticated user's role permissions when available.
+     */
+    public function canRead(string $scope, ?User $user = null): bool
+    {
+        $resolvedUser = $user ?? auth()->user();
+        if ($resolvedUser instanceof User) {
+            return $this->canReadForUser($resolvedUser, $scope);
+        }
+
         $config = $this->config();
 
         return (bool) ($config['read'][$scope] ?? false);

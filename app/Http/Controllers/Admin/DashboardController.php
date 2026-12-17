@@ -12,6 +12,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Purchase;
 use App\Models\Expense;
+use App\Models\FinanceTransaction;
 use App\Models\Payment;
 use App\Models\ProductReturn;
 use App\Models\Warehouse;
@@ -106,7 +107,7 @@ class DashboardController extends Controller
 
         $totalProducts = Product::count();
         $totalStockQty = Product::sum('quantity');
-        $inventoryCostValue = (float) (Product::select(DB::raw('SUM(quantity * purchase_price) as val'))->value('val') ?? 0);
+        $inventoryCostValue = (float) Product::query()->get()->sum(fn($p) => (float)$p->quantity * $p->lastPurchaseCostPerUnit());
         $inventoryRetailValue = (float) (Product::select(DB::raw('SUM(quantity * selling_price) as val'))->value('val') ?? 0);
         $inventoryPotentialProfit = max(0, $inventoryRetailValue - $inventoryCostValue);
 
@@ -118,68 +119,152 @@ class DashboardController extends Controller
         // -------------------------------------------------------------
         // 4. EXPENSES & PROFIT
         // -------------------------------------------------------------
-        $todayExpenses = Expense::whereDate('expense_date', $today)->sum('amount');
-        $monthlyExpenses = Expense::whereBetween('expense_date', [$startOfMonth, Carbon::now()])->sum('amount');
-        $totalExpenses = Expense::sum('amount');
+        $standaloneTodayDirectExp = (float) FinanceTransaction::where('type', 'payment_out')
+            ->where('category', 'direct_expense')
+            ->where(function ($q) {
+                $q->whereNull('reference_number')->orWhere('reference_number', 'not like', 'EXP-%');
+            })
+            ->whereDate('payment_date', $today)
+            ->sum('amount');
+        $standaloneMonthDirectExp = (float) FinanceTransaction::where('type', 'payment_out')
+            ->where('category', 'direct_expense')
+            ->where(function ($q) {
+                $q->whereNull('reference_number')->orWhere('reference_number', 'not like', 'EXP-%');
+            })
+            ->whereBetween('payment_date', [$startOfMonth, Carbon::now()])
+            ->sum('amount');
+        $standaloneTotalDirectExp = (float) FinanceTransaction::where('type', 'payment_out')
+            ->where('category', 'direct_expense')
+            ->where(function ($q) {
+                $q->whereNull('reference_number')->orWhere('reference_number', 'not like', 'EXP-%');
+            })
+            ->sum('amount');
 
-        // Net Cash Outflow & Daily Flow
-        $todayTotalCashOut = $todayExpenses + $todaySupplierPaid;
+        $todayExpenses = (float) Expense::whereDate('expense_date', $today)->sum('amount') + $standaloneTodayDirectExp;
+        $monthlyExpenses = (float) Expense::whereBetween('expense_date', [$startOfMonth, Carbon::now()])->sum('amount') + $standaloneMonthDirectExp;
+        $totalExpenses = (float) Expense::sum('amount') + $standaloneTotalDirectExp;
+
+        // Net Cash Outflow & Daily Flow (directly from FinanceTransaction so purchases, expenses, supplier payments, and refunds are ALL included)
+        $todayTotalCashOut = (float) FinanceTransaction::where('type', 'payment_out')
+            ->whereDate('payment_date', $today)
+            ->sum('amount');
         $todayNetCashFlow = $todayTotalCashIn - $todayTotalCashOut;
 
-        // Monthly Gross & Net Profit estimation
-        $monthlyGrossProfit = (float) (DB::table('sale_items')
+        // Monthly Gross & Net Profit (respecting invoice discounts, locked historical cost_price, and sales returns)
+        $monthlySalesNetExclTax = (float) Sale::whereBetween('sale_date', [$startOfMonth, Carbon::now()])
+            ->where('is_held', false)
+            ->where('is_cancelled', false)
+            ->sum(DB::raw('GREATEST(0, total - COALESCE(tax, 0))'));
+
+        $monthlyCOGS = 0.0;
+        $profitRows = DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sale_items.product_id', '=', 'products.id')
             ->whereBetween('sales.sale_date', [$startOfMonth, Carbon::now()])
             ->where('sales.is_held', false)
             ->where('sales.is_cancelled', false)
-            ->select(DB::raw('SUM(sale_items.total - (sale_items.quantity * products.purchase_price)) as profit'))
-            ->value('profit') ?? 0);
+            ->select('sale_items.quantity', 'sale_items.cost_price', 'sale_items.variant_id', 'sale_items.product_id')
+            ->get();
 
-        $monthlyNetProfit = $monthlyGrossProfit - $monthlyExpenses;
+        foreach ($profitRows as $row) {
+            $unitCost = $row->cost_price !== null
+                ? (float) $row->cost_price
+                : Product::lastPurchaseCostFor((int) $row->product_id, $row->variant_id ? (int) $row->variant_id : null);
+            $monthlyCOGS += ((float) $row->quantity) * $unitCost;
+        }
+
+        // Deduct monthly sales returns (revenue & COGS)
+        $monthlyReturns = ProductReturn::with(['product', 'variant'])
+            ->where('type', 'Sale')
+            ->where(function ($q) {
+                $q->whereNull('direction')->orWhere('direction', '!=', 'out');
+            })
+            ->whereBetween('return_date', [$startOfMonth, Carbon::now()])
+            ->get();
+        $monthlyReturnedRev = 0.0;
+        $monthlyReturnedCost = 0.0;
+        foreach ($monthlyReturns as $ret) {
+            $retQty = (float) ($ret->base_quantity ?: $ret->quantity);
+            $retUnitCost = $ret->variant
+                ? (float) $ret->variant->lastPurchaseCostPerUnit()
+                : (float) ($ret->product ? $ret->product->lastPurchaseCostPerUnit() : 0);
+            $monthlyReturnedRev += (float) $ret->refund_amount;
+            $monthlyReturnedCost += $retQty * $retUnitCost;
+        }
+
+        $monthlyGrossProfit = round(($monthlySalesNetExclTax - $monthlyReturnedRev) - max(0.0, $monthlyCOGS - $monthlyReturnedCost), 2);
+        $monthlyNetProfit = round($monthlyGrossProfit - $monthlyExpenses, 2);
 
         // Returns
         $totalSalesReturns = ProductReturn::where('type', 'Sale')->sum('refund_amount');
         $totalPurchaseReturns = ProductReturn::where('type', 'Purchase')->sum('refund_amount');
 
         // -------------------------------------------------------------
-        // 5. CHART DATA (Last 14 Days Trends)
+        // 5. CHART DATA (Last 30 Days Trends)
         // -------------------------------------------------------------
         $chartDates = [];
         $chartSales = [];
         $chartPurchases = [];
         $chartRecoveries = [];
 
-        for ($i = 13; $i >= 0; $i--) {
+        for ($i = 29; $i >= 0; $i--) {
             $date = Carbon::today()->subDays($i);
             $dateString = $date->format('Y-m-d');
             $dateLabel = $date->format('d M');
 
             $chartDates[] = $dateLabel;
 
-            $daySale = Sale::where('is_held', false)->whereDate('sale_date', $dateString)->sum('total');
+            $daySale = Sale::where('is_held', false)->where('is_cancelled', false)->whereDate('sale_date', $dateString)->sum('total');
             $chartSales[] = (float) $daySale;
 
-            $dayPurchase = Purchase::whereDate('purchase_date', $dateString)->sum('total_cost');
+            $dayPurchase = Purchase::where('is_cancelled', false)->whereDate('purchase_date', $dateString)->sum('total_cost');
             $chartPurchases[] = (float) $dayPurchase;
 
             $dayRecovery = Payment::where('paymentable_type', Customer::class)->whereDate('payment_date', $dateString)->sum('amount');
             $chartRecoveries[] = (float) $dayRecovery;
         }
 
-        // Payment method breakdown for Sales
+        // -------------------------------------------------------------
+        // 5b. TREND SIGNALS (today vs yesterday + 7-day sparklines)
+        // -------------------------------------------------------------
+        $yesterdayRecoveries = Payment::where('paymentable_type', Customer::class)
+            ->whereDate('payment_date', Carbon::yesterday())
+            ->sum('amount');
+
+        $percentChange = function ($current, $previous) {
+            $current = (float) $current;
+            $previous = (float) $previous;
+
+            if ($previous > 0) {
+                return (($current - $previous) / $previous) * 100;
+            }
+
+            return $current > 0 ? 100.0 : 0.0;
+        };
+
+        $salesChangePct = $percentChange($todaySales, $yesterdaySales);
+        $recoveryChangePct = $percentChange($todayRecoveries, $yesterdayRecoveries);
+        $purchaseChangePct = $percentChange($todayPurchases, Purchase::where('is_cancelled', false)->whereDate('purchase_date', Carbon::yesterday())->sum('total_cost'));
+
+        $sparkSales = array_slice($chartSales, -7);
+        $sparkRecoveries = array_slice($chartRecoveries, -7);
+        $sparkPurchases = array_slice($chartPurchases, -7);
+
+        // Payment method breakdown for Sales (dynamic account/method names, excluding cancelled)
         $rawPaymentMethods = Sale::where('is_held', false)
+            ->where('is_cancelled', false)
             ->select('payment_method', DB::raw('SUM(total) as total'))
             ->groupBy('payment_method')
             ->pluck('total', 'payment_method')
             ->toArray();
 
-        $paymentMethods = [
-            'Cash' => (float) ($rawPaymentMethods['Cash'] ?? 0),
-            'Card' => (float) ($rawPaymentMethods['Card'] ?? 0),
-            'Bank' => (float) ($rawPaymentMethods['Bank'] ?? 0),
-            'Mixed' => (float) ($rawPaymentMethods['Mixed'] ?? 0),
-        ];
+        $paymentMethods = [];
+        foreach ($rawPaymentMethods as $method => $amount) {
+            $label = trim((string) $method) !== '' ? $method : 'Cash';
+            $paymentMethods[$label] = ($paymentMethods[$label] ?? 0.0) + (float) $amount;
+        }
+        if (empty($paymentMethods)) {
+            $paymentMethods = ['Cash' => 0.0];
+        }
 
         // Expense by Category
         $expenseCategories = Expense::select('category', DB::raw('SUM(amount) as total'))
@@ -208,12 +293,13 @@ class DashboardController extends Controller
             ->take(8)
             ->get();
 
-        // Top Selling Products (Fast Moving Items)
+        // Top Selling Products (Fast Moving Items - excluding cancelled sales)
         $topSellingProducts = DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
             ->join('products', 'sale_items.product_id', '=', 'products.id')
             ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
             ->where('sales.is_held', false)
+            ->where('sales.is_cancelled', false)
             ->groupBy('sale_items.product_id', 'products.name', 'categories.name', 'products.quantity', 'products.selling_price')
             ->orderByDesc('total_sold')
             ->limit(6)
@@ -269,6 +355,8 @@ class DashboardController extends Controller
             'monthlyGrossProfit', 'monthlyNetProfit',
             'totalSalesReturns', 'totalPurchaseReturns',
             'chartDates', 'chartSales', 'chartPurchases', 'chartRecoveries',
+            'yesterdayRecoveries', 'salesChangePct', 'recoveryChangePct', 'purchaseChangePct',
+            'sparkSales', 'sparkRecoveries', 'sparkPurchases',
             'paymentMethods', 'expenseCategories',
             'topDueCustomers', 'recentRecoveries', 'topSellingProducts', 'alertProducts',
             'recentSales', 'recentPurchases', 'recentExpenses',

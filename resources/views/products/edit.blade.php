@@ -292,7 +292,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const singleP = parseFloat(sellPrice.value) || 0;
         const setP = parseFloat(subPrice.value) || (singleP * factor);
 
-        preview.innerHTML = `<i class="bi bi-info-circle me-1"></i> <strong>Hisab:</strong> 1 ${sub} = ${factor} ${base}. Agar pura ${sub} becha to <strong>Rs. ${setP.toFixed(2)}</strong> lagega aur stock se <strong>${factor} ${base}</strong> kam honge.`;
+        preview.innerHTML = `<i class="bi bi-info-circle me-1"></i> <strong>Hisab:</strong> 1 ${sub} = ${window.fmtQty(factor)} ${base}. Agar pura ${sub} becha to <strong>Rs. ${window.fmtNum(setP)}</strong> lagega aur stock se <strong>${window.fmtQty(factor)} ${base}</strong> kam honge.`;
     }
 
     window.setSubUnit = function(name, factor) {

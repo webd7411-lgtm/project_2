@@ -39,16 +39,62 @@ class InventoryService
             ? ProductVariant::where('product_id', $product->id)->findOrFail($variantId)
             : null;
 
+        $previousGlobal = $variant ? (float) $variant->quantity : (float) $product->quantity;
+
         $previous = $variant
-            ? (float) $variant->quantity
-            : ($warehouseId ? $this->productStockInWarehouse($product, (int) $warehouseId) : (float) $product->quantity);
+            ? $previousGlobal
+            : ($warehouseId ? $this->productStockInWarehouse($product, (int) $warehouseId) : $previousGlobal);
 
         $allowNegative = $options['allow_negative'] ?? $this->allowNegativeStock();
         $new = $previous + $delta;
 
-        if (!$allowNegative && $new < -0.00001) {
+        // Warehouse-wise check (neeche) already covers non-variant stock jab
+        // warehouse diya gaya ho; legacy products ka warehouse row na hone par
+        // global check galat "insufficient" de deta tha.
+        if (!$allowNegative && $new < -0.00001 && (!$warehouseId || $variant)) {
             $label = $product->name . ($variant ? ' (' . $variant->name . ')' : '');
             throw new \RuntimeException("Insufficient stock for {$label}. Available: " . max(0, $previous) . " {$unit}, required: " . abs($delta) . " {$unit}.");
+        }
+
+        // Resolve and validate warehouse stock BEFORE mutating product/variant quantities
+        // so a failed warehouse check never leaves partial mutations behind.
+        $warehouseRow = null;
+        $warehouseNew = null;
+        if ($warehouseId) {
+            $warehouseRow = WarehouseStock::where('warehouse_id', $warehouseId)
+                ->where('product_id', $product->id)
+                ->where('variant_id', $variantId ?: 0)
+                ->first();
+
+            if (!$warehouseRow) {
+                // Only treat global stock as belonging to this warehouse if NO warehouse_stock
+                // rows exist anywhere for this product/variant (true legacy product).
+                // Otherwise, a new warehouse starts at 0 so stock is never duplicated!
+                $hasAnyWarehouseRows = WarehouseStock::where('product_id', $product->id)
+                    ->where('variant_id', $variantId ?: 0)
+                    ->exists();
+                $initialWarehouseQty = $hasAnyWarehouseRows ? 0.0 : $previousGlobal;
+
+                $warehouseRow = new WarehouseStock([
+                    'warehouse_id' => $warehouseId,
+                    'product_id' => $product->id,
+                    'variant_id' => $variantId ?: 0,
+                    'quantity' => $initialWarehouseQty,
+                ]);
+            }
+
+            $warehouseCurrent = (float) $warehouseRow->quantity;
+            $warehouseNew = $warehouseCurrent + $delta;
+
+            // Warehouse-wise check: Shop me stock na ho to Godam ka stock bech kar
+            // Shop ka stock negative nahi kiya ja sakta.
+            if (!$allowNegative && $delta < 0 && $warehouseNew < -0.00001) {
+                $label = $product->name . ($variant ? ' (' . $variant->name . ')' : '');
+                $warehouseName = Warehouse::find($warehouseId)?->name ?? 'selected warehouse';
+                throw new \RuntimeException(
+                    "Insufficient stock for {$label} in {$warehouseName}. Available: " . max(0, $warehouseCurrent) . " {$unit}, required: " . abs($delta) . " {$unit}. Pehle stock transfer karein."
+                );
+            }
         }
 
         if ($variant) {
@@ -63,13 +109,9 @@ class InventoryService
             $product->forceFill(['quantity' => (float) $product->quantity + $delta])->save();
         }
 
-        if ($warehouseId) {
-            $row = WarehouseStock::firstOrCreate(
-                ['warehouse_id' => $warehouseId, 'product_id' => $product->id, 'variant_id' => $variantId ?: 0],
-                ['quantity' => 0]
-            );
-            $row->quantity = (float) $row->quantity + $delta;
-            $row->save();
+        if ($warehouseRow !== null) {
+            $warehouseRow->quantity = $warehouseNew;
+            $warehouseRow->save();
         }
 
         return StockAdjustment::create([

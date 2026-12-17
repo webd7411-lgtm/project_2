@@ -228,6 +228,20 @@ class AiExtendedActionService
                 ],
             ],
 
+            'create_test_products' => [
+                'permissions' => ['products.create', 'products'],
+                'schema' => [
+                    'name'        => 'create_test_products',
+                    'description' => 'Create placeholder products specifically for testing, demo, sample, or dummy data requests. If the user does not specify a count, create 10. Names are generated as Test Product NN, selling price is 100, purchase price is 50, unit is pc, and opening stock is 0. Do not ask for product details for an explicit test-products request.',
+                    'parameters'  => [
+                        'type'       => 'object',
+                        'properties' => [
+                            'count' => ['type' => 'integer', 'description' => 'Number of test products, 1 to 20. Defaults to 10.'],
+                        ],
+                    ],
+                ],
+            ],
+
             'update_customer' => [
                 'permissions' => ['customers.edit', 'customers'],
                 'schema' => [
@@ -350,6 +364,7 @@ class AiExtendedActionService
             'create_customer' => $this->prepareCreateCustomer($args),
             'create_supplier' => $this->prepareCreateSupplier($args),
             'create_product'  => $this->prepareCreateProduct($args),
+            'create_test_products' => $this->prepareCreateTestProducts($args),
             'update_customer' => $this->prepareUpdateCustomer($args),
             'update_supplier' => $this->prepareUpdateSupplier($args),
             'update_product'  => $this->prepareUpdateProduct($args),
@@ -694,6 +709,47 @@ class AiExtendedActionService
         ];
     }
 
+    protected function prepareCreateTestProducts(array $args): array
+    {
+        $count = filter_var($args['count'] ?? 10, FILTER_VALIDATE_INT);
+        if ($count === false || $count < 1 || $count > 20) {
+            throw new \RuntimeException('Test products ki tadaad 1 se 20 ke darmiyan honi chahiye.');
+        }
+
+        $products = [];
+        $index = 1;
+        while (count($products) < $count) {
+            $name = sprintf('Test Product %02d', $index++);
+            if (Product::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+                continue;
+            }
+
+            $products[] = [
+                'name'            => $name,
+                'unit'            => 'pc',
+                'selling_price'   => 100,
+                'purchase_price'  => 50,
+                'quantity'        => 0,
+                'min_stock_alert' => 0,
+            ];
+        }
+
+        $lines = [
+            'Count: ' . count($products),
+            'Selling price: 100 each; purchase price: 50 each; opening stock: 0',
+        ];
+        foreach ($products as $product) {
+            $lines[] = $product['name'];
+        }
+
+        return [
+            'type'    => 'create_test_products',
+            'title'   => count($products) . ' test products banayein?',
+            'lines'   => $lines,
+            'payload' => ['products' => $products],
+        ];
+    }
+
     protected function prepareUpdateCustomer(array $args): array
     {
         $customer = $this->r->resolveCustomer((string) ($args['customer'] ?? ''));
@@ -943,6 +999,7 @@ class AiExtendedActionService
             'create_customer'  => $this->executeCreateCustomer($payload),
             'create_supplier'  => $this->executeCreateSupplier($payload),
             'create_product'   => $this->executeCreateProduct($payload),
+            'create_test_products' => $this->executeCreateTestProducts($payload),
             'update_customer'  => $this->executeUpdateCustomer($payload),
             'update_supplier'  => $this->executeUpdateSupplier($payload),
             'update_product'   => $this->executeUpdateProduct($payload),
@@ -1356,17 +1413,7 @@ class AiExtendedActionService
     protected function executeCreateProduct(array $payload): array
     {
         return DB::transaction(function () use ($payload) {
-            $product = Product::create([
-                'name'              => $payload['name'],
-                'product_type'      => 'normal',
-                'barcode'           => CodeGenerator::next('products', 'barcode', 'ACP'),
-                'unit'              => $payload['unit'] ?? 'pc',
-                'conversion_factor' => 1,
-                'purchase_price'    => (float) ($payload['purchase_price'] ?? 0),
-                'selling_price'     => (float) ($payload['selling_price'] ?? 0),
-                'quantity'          => 0,
-                'min_stock_alert'   => (float) ($payload['min_stock_alert'] ?? 0),
-            ]);
+            $product = $this->createProductRecord($payload);
 
             $quantity = (float) ($payload['quantity'] ?? 0);
             if ($quantity > 0) {
@@ -1391,6 +1438,40 @@ class AiExtendedActionService
                 'print_label' => 'Product kholain',
             ];
         });
+    }
+
+    protected function executeCreateTestProducts(array $payload): array
+    {
+        return DB::transaction(function () use ($payload) {
+            $created = [];
+            foreach ($payload['products'] as $product) {
+                $createdProduct = $this->createProductRecord($product);
+                $created[] = $createdProduct;
+                AuditLog::record('AI Product Created', 'Product: ' . $createdProduct->name . ', Opening: 0');
+            }
+
+            return ['message' => count($created) . ' test products ban gaye: ' . implode(', ', array_map(
+                fn ($product) => $product->name,
+                $created
+            )) . '.'];
+        });
+    }
+
+    protected function createProductRecord(array $payload): Product
+    {
+        $product = Product::create([
+            'name'              => $payload['name'],
+            'product_type'      => 'normal',
+            'barcode'           => CodeGenerator::next('products', 'barcode', 'ACP'),
+            'unit'              => $payload['unit'] ?? 'pc',
+            'conversion_factor' => 1,
+            'purchase_price'    => (float) ($payload['purchase_price'] ?? 0),
+            'selling_price'     => (float) ($payload['selling_price'] ?? 0),
+            'quantity'          => 0,
+            'min_stock_alert'   => (float) ($payload['min_stock_alert'] ?? 0),
+        ]);
+
+        return $product;
     }
 
     protected function executeUpdateCustomer(array $payload): array
@@ -1704,7 +1785,7 @@ class AiExtendedActionService
             } else {
                 $price = $isSubUnit && (float) $product->sub_unit_purchase_price > 0
                     ? (float) $product->sub_unit_purchase_price
-                    : (float) $product->purchase_price;
+                    : $product->lastPurchaseCostPerUnit();
             }
 
             $lineTotal = round($price * $quantity, 2);

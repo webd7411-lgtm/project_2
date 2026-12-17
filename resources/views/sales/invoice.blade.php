@@ -390,11 +390,11 @@
                             <div class="item-sub">{{ $item->variant->name }}</div>
                         @endif
                         @if(!empty($item->unit) && !empty($item->base_quantity) && $item->base_quantity != $item->unit_quantity)
-                            <div class="item-sub">({{ $item->base_quantity + 0 }} {{ $item->product->unit ?? 'pc' }})</div>
+                            <div class="item-sub">({{ fmt_qty($item->base_quantity) }} {{ $item->product->unit ?? 'pc' }})</div>
                         @endif
                     </td>
                     <td class="num">{{ number_format($item->price, 2) }}</td>
-                    <td class="num">{{ ($item->unit_quantity ?? $item->quantity) + 0 }}&nbsp;{{ $item->unit ?? ($item->product->unit ?? 'pc') }}</td>
+                    <td class="num">{{ fmt_qty($item->unit_quantity ?? $item->quantity) }}&nbsp;{{ $item->unit ?? ($item->product->unit ?? 'pc') }}</td>
                     <td class="num"><strong>{{ number_format($item->total, 2) }}</strong></td>
                 </tr>
                 @endforeach

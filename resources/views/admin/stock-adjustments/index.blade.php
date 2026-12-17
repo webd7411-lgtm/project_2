@@ -298,7 +298,7 @@
                                         <small class="text-muted fw-normal" style="font-size: 0.72rem;">{{ $adj->unit ?: ($adj->product->unit ?? 'pc') }}</small>
                                     </span>
                                     @if($adj->previous_stock !== null && $adj->new_stock !== null)
-                                        <div class="text-muted" style="font-size:0.7rem;">{{ $adj->previous_stock + 0 }} &rarr; <strong>{{ $adj->new_stock + 0 }}</strong></div>
+                                        <div class="text-muted" style="font-size:0.7rem;">{{ fmt_qty($adj->previous_stock) }} &rarr; <strong>{{ fmt_qty($adj->new_stock) }}</strong></div>
                                     @endif
                                 </td>
                                 <td>

@@ -60,9 +60,9 @@
                             <tr>
                                 <td class="ps-3"><a href="{{ route('admin.purchases.show', $purchase) }}" class="font-monospace fw-semibold">{{ $purchase->purchase_number }}</a></td>
                                 <td>{{ $purchase->supplier->name ?? '-' }}</td>
-                                <td class="text-end">{{ $purchase->ordered_quantity + 0 }}</td>
-                                <td class="text-end text-success">{{ $purchase->received_quantity + 0 }}</td>
-                                <td class="text-end pe-3 text-danger fw-semibold">{{ $purchase->pending_quantity + 0 }}</td>
+                                <td class="text-end">{{ fmt_qty($purchase->ordered_quantity) }}</td>
+                                <td class="text-end text-success">{{ fmt_qty($purchase->received_quantity) }}</td>
+                                <td class="text-end pe-3 text-danger fw-semibold">{{ fmt_qty($purchase->pending_quantity) }}</td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -80,9 +80,9 @@
                             <tr>
                                 <td class="ps-3"><a href="{{ route('admin.grn.show', $receipt) }}" class="font-monospace">{{ $receipt->grn_number }}</a></td>
                                 <td>{{ $receipt->receipt_date ? $receipt->receipt_date->format('d M Y') : '-' }}</td>
-                                <td class="text-end text-success">{{ $receipt->total_received + 0 }}</td>
-                                <td class="text-end text-warning">{{ $receipt->total_damaged + 0 }}</td>
-                                <td class="text-end pe-3 text-danger">{{ $receipt->total_short + 0 }}</td>
+                                <td class="text-end text-success">{{ fmt_qty($receipt->total_received) }}</td>
+                                <td class="text-end text-warning">{{ fmt_qty($receipt->total_damaged) }}</td>
+                                <td class="text-end pe-3 text-danger">{{ fmt_qty($receipt->total_short) }}</td>
                             </tr>
                             @empty
                             <tr><td colspan="5" class="text-center text-muted py-3">Abhi koi receiving nahi hui.</td></tr>

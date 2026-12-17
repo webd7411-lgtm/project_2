@@ -12,7 +12,7 @@
     </div>
     <div class="card">
         <div class="card-body">
-            <table class="table table-hover datatable">
+            <table class="table table-hover datatable products-index-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -35,7 +35,7 @@
                         <td>
                             <span class="fw-semibold text-dark">{{ $product->name }}</span>
                             @if($product->isSet())
-                                <br><small class="text-muted">1 {{ $product->sub_unit ?: 'Set' }} = {{ $product->conversion_factor + 0 }} {{ $product->unit ?? 'pc' }}</small>
+                                <br><small class="text-muted">1 {{ $product->sub_unit ?: 'Set' }} = {{ fmt_qty($product->conversion_factor) }} {{ $product->unit ?? 'pc' }}</small>
                             @endif
                         </td>
                         <td>
@@ -58,17 +58,17 @@
                         <td>
                             @if($product->isVolume())
                                 @foreach($product->activeVariants as $v)
-                                    <div class="small">{{ $v->name }}: <strong>{{ $v->quantity + 0 }}</strong> {{ $product->unit ?? 'pc' }}</div>
+                                    <div class="small">{{ $v->name }}: <strong>{{ fmt_qty($v->quantity) }}</strong> {{ $product->unit ?? 'pc' }}</div>
                                 @endforeach
-                                <small class="text-muted">Total: {{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</small>
+                                <small class="text-muted">Total: {{ fmt_qty($product->quantity) }} {{ $product->unit ?? 'pc' }}</small>
                             @else
                                 @if($product->quantity <= $product->min_stock_alert)
-                                    <span class="badge bg-danger">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                                    <span class="badge bg-danger">{{ fmt_qty($product->quantity) }} {{ $product->unit ?? 'pc' }}</span>
                                 @else
-                                    <span class="badge bg-success">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                                    <span class="badge bg-success">{{ fmt_qty($product->quantity) }} {{ $product->unit ?? 'pc' }}</span>
                                 @endif
                                 @if($product->isSet() && $product->conversion_factor > 1)
-                                    <br><small class="text-muted">{{ floor($product->quantity / $product->conversion_factor) }} {{ $product->sub_unit ?: 'Set' }} + {{ (int) fmod($product->quantity, $product->conversion_factor) }} loose</small>
+                                    <br><small class="text-muted">{{ fmt_qty(floor($product->quantity / $product->conversion_factor)) }} {{ $product->sub_unit ?: 'Set' }} + {{ fmt_qty((int) fmod($product->quantity, $product->conversion_factor)) }} loose</small>
                                 @endif
                             @endif
                         </td>

@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
 use App\Models\Supplier;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -27,12 +28,13 @@ class BusinessContextService
     }
 
     /**
-     * Build a compact text snapshot of live shop data for the AI assistant.
+     * Build a compact text snapshot of live shop data for the AI assistant,
+     * strictly filtered to what the given user is permitted to view.
      */
-    public function snapshot(string $question = ''): string
+    public function snapshot(string $question = '', ?User $user = null): string
     {
         try {
-            return $this->buildSnapshot($question);
+            return $this->buildSnapshot($question, $user ?? auth()->user());
         } catch (\Throwable $e) {
             Log::error('Business context snapshot failed: ' . $e->getMessage());
 
@@ -40,17 +42,19 @@ class BusinessContextService
         }
     }
 
-    protected function buildSnapshot(string $question): string
+    protected function buildSnapshot(string $question, ?User $user = null): string
     {
         $today      = Carbon::today();
         $yesterday  = Carbon::yesterday();
         $monthStart = $today->copy()->startOfMonth();
 
+        $canRead = fn (string $scope): bool => $this->permissions->canReadForUser($user, $scope);
+
         $lines = [];
         $lines[] = 'LIVE DATA SNAPSHOT from the shop database (' . now()->format('d M Y, h:i A') . '). Currency: ' . $this->symbol;
 
         // ---- Sales ----
-        if ($this->permissions->canRead('sales')) {
+        if ($canRead('sales')) {
             $todayRow = $this->salesQuery()->whereDate('sale_date', $today)
                 ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total),0) as total, COALESCE(SUM(paid_amount),0) as paid')
                 ->first();
@@ -104,20 +108,20 @@ class BusinessContextService
         }
 
         // ---- Purchases & expenses ----
-        if ($this->permissions->canRead('purchases')) {
+        if ($canRead('purchases')) {
             $purchaseToday = Purchase::where('is_cancelled', false)->whereDate('purchase_date', $today)->sum('total_cost');
             $purchaseMonth = Purchase::where('is_cancelled', false)->whereDate('purchase_date', '>=', $monthStart)->sum('total_cost');
             $lines[] = sprintf('PURCHASES: today %s%.2f, this month %s%.2f', $this->symbol, (float) $purchaseToday, $this->symbol, (float) $purchaseMonth);
         }
 
-        if ($this->permissions->canRead('expenses')) {
+        if ($canRead('expenses')) {
             $expenseToday = Expense::whereDate('expense_date', $today)->sum('amount');
             $expenseMonth = Expense::whereDate('expense_date', '>=', $monthStart)->sum('amount');
             $lines[] = sprintf('EXPENSES: today %s%.2f, this month %s%.2f', $this->symbol, (float) $expenseToday, $this->symbol, (float) $expenseMonth);
         }
 
         // ---- Receivables / payables ----
-        if ($this->permissions->canRead('customers')) {
+        if ($canRead('customers')) {
             $recvTotal = (float) Customer::where('balance', '>', 0)->sum('balance');
             $recvCount = (int) Customer::where('balance', '>', 0)->count();
             $customers = Customer::where('balance', '>', 0)->orderByDesc('balance')->take(10)->get();
@@ -130,7 +134,7 @@ class BusinessContextService
             }
         }
 
-        if ($this->permissions->canRead('suppliers')) {
+        if ($canRead('suppliers')) {
             $payTotal = (float) Supplier::where('balance', '>', 0)->sum('balance');
             $payCount = (int) Supplier::where('balance', '>', 0)->count();
             $suppliers = Supplier::where('balance', '>', 0)->orderByDesc('balance')->take(10)->get();
@@ -144,7 +148,7 @@ class BusinessContextService
         }
 
         // ---- Accounts (cash / bank) ----
-        if ($this->permissions->canRead('accounts')) {
+        if ($canRead('accounts')) {
             $accounts = Account::orderBy('name')->take(10)->get(['name', 'current_balance']);
             if ($accounts->isNotEmpty()) {
                 $lines[] = 'ACCOUNT BALANCES: ' . $accounts
@@ -155,7 +159,7 @@ class BusinessContextService
         }
 
         // ---- Stock ----
-        if ($this->permissions->canRead('stock')) {
+        if ($canRead('stock')) {
             $lowStock = Product::whereColumn('quantity', '<=', 'min_stock_alert')
                 ->orderBy('quantity')
                 ->take(8)
@@ -173,7 +177,7 @@ class BusinessContextService
 
         // ---- Mentioned customer / vendor details (ledger style) ----
         if (trim($question) !== '') {
-            if ($this->permissions->canRead('customers')) {
+            if ($canRead('customers')) {
                 $mentionedCustomers = Customer::whereRaw('? LIKE CONCAT("%", name, "%")', [$question])->take(5)->get();
 
                 foreach ($mentionedCustomers as $c) {
@@ -200,7 +204,7 @@ class BusinessContextService
                 }
             }
 
-            if ($this->permissions->canRead('suppliers')) {
+            if ($canRead('suppliers')) {
                 $mentionedSuppliers = Supplier::whereRaw('? LIKE CONCAT("%", name, "%")', [$question])->take(5)->get();
 
                 foreach ($mentionedSuppliers as $s) {
@@ -226,12 +230,12 @@ class BusinessContextService
                 }
             }
 
-            if ($this->permissions->canRead('stock')) {
+            if ($canRead('stock')) {
                 $mentionedProducts = Product::whereRaw('? LIKE CONCAT("%", name, "%")', [$question])->take(5)->get();
 
                 foreach ($mentionedProducts as $p) {
-                    $costPart = $this->permissions->canRead('product_cost')
-                        ? sprintf(', purchase price %s%.2f', $this->symbol, (float) $p->purchase_price)
+                    $costPart = $canRead('product_cost')
+                        ? sprintf(', purchase price %s%.2f', $this->symbol, $p->lastPurchaseCostPerUnit())
                         : '';
 
                     $lines[] = sprintf(

@@ -14,6 +14,7 @@ use App\Models\FinanceTransaction;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\ProductVariant;
+use App\Models\ProductReturn;
 use App\Models\Setting;
 use App\Services\InventoryService;
 use App\Services\PurchaseTransitService;
@@ -45,7 +46,7 @@ class PurchaseController extends Controller
 
     public function create()
     {
-        $suppliers = Supplier::all();
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
         $products = Product::with('activeVariants')->orderBy('name')->get();
         $warehouses = Warehouse::where('status', true)->get();
         $accounts = Account::where('is_active', true)->get();
@@ -78,21 +79,44 @@ class PurchaseController extends Controller
         ]);
 
         DB::transaction(function () use ($request) {
+            // Server-side authoritative total calculation from item lines
+            $resolvedLines = [];
+            $itemsSubtotal = 0.0;
+            foreach ($request->items as $item) {
+                [$product, $variant, $unit, $unitQty, $baseQtyAdded, $isSubUnit] = $this->resolveLine($item);
+                $costPrice = max(0.0, (float) $item['cost_price']);
+                $itemsSubtotal += round($unitQty * $costPrice, 2);
+                $resolvedLines[] = [$product, $variant, $unit, $unitQty, $baseQtyAdded, $costPrice];
+            }
+
+            $discount = round(min($itemsSubtotal, max(0.0, (float) ($request->discount ?? 0))), 2);
+            $totalCost = round(max(0.0, $itemsSubtotal - $discount), 2);
+            $paid = round(min(max(0.0, (float) ($request->paid_amount ?? 0)), $totalCost), 2);
+
+            if ($paid >= $totalCost && $totalCost > 0) {
+                $paymentStatus = 'Paid';
+            } elseif ($paid > 0) {
+                $paymentStatus = 'Partial';
+            } else {
+                $paymentStatus = 'Due';
+            }
+
             $account = null;
-            $paid = (float)($request->paid_amount ?? 0);
             if ($paid > 0) {
                 $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
             }
 
-            $purchaseData = $request->only(['purchase_number', 'supplier_invoice_no', 'supplier_id', 'warehouse_id', 'purchase_date', 'total_cost', 'discount', 'paid_amount', 'payment_status']);
+            $purchaseData = $request->only(['purchase_number', 'supplier_invoice_no', 'supplier_id', 'warehouse_id', 'purchase_date']);
+            $purchaseData['total_cost'] = $totalCost;
+            $purchaseData['discount'] = $discount;
+            $purchaseData['paid_amount'] = $paid;
+            $purchaseData['payment_status'] = $paymentStatus;
             $purchaseData['account_id'] = $account ? $account->id : null;
             // Goods are booked immediately but stock only moves when a GRN is received.
             $purchaseData['status'] = PurchaseTransitService::STATUS_AWAITING_DISPATCH;
             $purchase = Purchase::create($purchaseData);
 
-            foreach ($request->items as $item) {
-                [$product, $variant, $unit, $unitQty, $baseQtyAdded, $isSubUnit] = $this->resolveLine($item);
-
+            foreach ($resolvedLines as [$product, $variant, $unit, $unitQty, $baseQtyAdded, $costPrice]) {
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $product->id,
@@ -102,7 +126,7 @@ class PurchaseController extends Controller
                     'unit_quantity' => $unitQty,
                     'base_quantity' => $baseQtyAdded,
                     'received_quantity' => 0,
-                    'cost_price' => $item['cost_price'],
+                    'cost_price' => $costPrice,
                 ]);
                 // No stock movement here: goods are in transit until a GRN is saved.
             }
@@ -117,6 +141,7 @@ class PurchaseController extends Controller
                     'category'         => 'supplier_payment',
                     'account_id'       => $account->id,
                     'supplier_id'      => $request->supplier_id,
+                    'purchase_id'      => $purchase->id,
                     'amount'           => $paid,
                     'payment_method'   => $account->name,
                     'payment_date'     => $request->purchase_date,
@@ -128,7 +153,7 @@ class PurchaseController extends Controller
 
             // Update Supplier Balance (Unpaid amount added to balance)
             if ($request->supplier_id) {
-                $due = (float)$request->total_cost - $paid;
+                $due = round(max(0.0, $totalCost - $paid), 2);
                 if ($due > 0) {
                     $supplier = Supplier::find($request->supplier_id);
                     if ($supplier) {
@@ -154,8 +179,16 @@ class PurchaseController extends Controller
 
     public function edit(Purchase $purchase)
     {
+        if ($purchase->is_cancelled) {
+            return redirect()->route('admin.purchases.show', $purchase->id)
+                ->with('error', 'Cancelled / Voided purchase edit nahi ki ja sakti.');
+        }
+
         $purchase->load(['supplier', 'warehouse', 'account', 'items.product']);
-        $suppliers = Supplier::orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)
+            ->when($purchase->supplier_id, fn($q) => $q->orWhere('id', $purchase->supplier_id))
+            ->orderBy('name')
+            ->get();
         $warehouses = Warehouse::where('status', true)->orderBy('name')->get();
         $accounts = Account::where('is_active', true)->orderBy('name')->get();
         if ($accounts->isEmpty()) {
@@ -168,6 +201,11 @@ class PurchaseController extends Controller
 
     public function update(Request $request, Purchase $purchase)
     {
+        if ($purchase->is_cancelled) {
+            return redirect()->route('admin.purchases.show', $purchase->id)
+                ->with('error', 'Cancelled / Voided purchase edit nahi ki ja sakti.');
+        }
+
         $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
             'supplier_invoice_no' => 'nullable|string|max:100',
@@ -203,22 +241,33 @@ class PurchaseController extends Controller
                 }
             }
 
-            // c) Revert payment from account
-            if ($purchase->account_id && (float)$purchase->paid_amount > 0) {
-                $oldAcc = Account::find($purchase->account_id);
-                if ($oldAcc) {
-                    $oldAcc->credit((float)$purchase->paid_amount);
-                }
-                FinanceTransaction::where('reference_number', $purchase->purchase_number)->delete();
-            }
+            // c) Revert only this purchase bill's own payment vouchers.
+            $this->revertPurchasePayments($purchase);
 
             if (!$hasReceipts) {
                 $purchase->items()->delete();
             }
 
             // 2. APPLY NEW VALUES:
-            $paid = (float)$request->paid_amount;
-            $totalCost = (float)$request->total_cost;
+            $resolvedLines = [];
+            $itemsSubtotal = 0.0;
+            if (!$hasReceipts && !empty($request->items)) {
+                foreach ($request->items as $item) {
+                    [$product, $variant, $unit, $unitQty, $baseQtyAdded, $isSubUnit] = $this->resolveLine($item);
+                    $costPrice = max(0.0, (float) $item['cost_price']);
+                    $itemsSubtotal += round($unitQty * $costPrice, 2);
+                    $resolvedLines[] = [$product, $variant, $unit, $unitQty, $baseQtyAdded, $costPrice];
+                }
+                $discount = round(min($itemsSubtotal, max(0.0, (float) ($request->discount ?? 0))), 2);
+                $totalCost = round(max(0.0, $itemsSubtotal - $discount), 2);
+            } else {
+                // Items are locked after GRN; recompute from existing locked items
+                $itemsSubtotal = (float) $purchase->items->sum(fn ($i) => round(((float) ($i->unit_quantity ?: $i->quantity)) * (float) $i->cost_price, 2));
+                $discount = round(min($itemsSubtotal, max(0.0, (float) ($request->discount ?? 0))), 2);
+                $totalCost = round(max(0.0, $itemsSubtotal - $discount), 2);
+            }
+
+            $paid = round(min(max(0.0, (float) $request->paid_amount), $totalCost), 2);
             if ($paid >= $totalCost && $totalCost > 0) {
                 $paymentStatus = 'Paid';
             } elseif ($paid > 0) {
@@ -238,16 +287,14 @@ class PurchaseController extends Controller
                 'warehouse_id' => $request->warehouse_id,
                 'purchase_date' => $request->purchase_date,
                 'total_cost' => $totalCost,
-                'discount' => (float) ($request->discount ?? 0),
+                'discount' => $discount,
                 'paid_amount' => $paid,
                 'payment_status' => $paymentStatus,
                 'account_id' => $account ? $account->id : null,
             ]);
 
             // Apply new item lines (no stock movement until goods are received)
-            foreach ($request->items ?? [] as $item) {
-                [$product, $variant, $unit, $unitQty, $baseQtyAdded, $isSubUnit] = $this->resolveLine($item);
-
+            foreach ($resolvedLines as [$product, $variant, $unit, $unitQty, $baseQtyAdded, $costPrice]) {
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $product->id,
@@ -257,7 +304,7 @@ class PurchaseController extends Controller
                     'unit_quantity' => $unitQty,
                     'base_quantity' => $baseQtyAdded,
                     'received_quantity' => 0,
-                    'cost_price' => $item['cost_price'],
+                    'cost_price' => $costPrice,
                 ]);
             }
 
@@ -273,6 +320,7 @@ class PurchaseController extends Controller
                     'category'         => 'supplier_payment',
                     'account_id'       => $account->id,
                     'supplier_id'      => $request->supplier_id,
+                    'purchase_id'      => $purchase->id,
                     'amount'           => $paid,
                     'payment_method'   => $account->name,
                     'payment_date'     => $request->purchase_date,
@@ -284,7 +332,7 @@ class PurchaseController extends Controller
 
             // Update Supplier Balance (Unpaid amount added to balance)
             if ($request->supplier_id) {
-                $due = $totalCost - $paid;
+                $due = max(0, $totalCost - $paid);
                 if ($due > 0) {
                     $supplier = Supplier::find($request->supplier_id);
                     if ($supplier) {
@@ -303,6 +351,13 @@ class PurchaseController extends Controller
             return back()->with('error', 'Yeh purchase bill pehle se hi Cancelled / Voided hai.');
         }
 
+        $hasReturns = ProductReturn::where('type', 'Purchase')
+            ->where('reference_id', $purchase->id)
+            ->exists();
+        if ($hasReturns) {
+            return back()->with('error', 'Is purchase bill par pehle se return/exchange record mojood hai — direct cancel karne se stock aur supplier ledger double-adjust ho sakte hain. Baqi items ke liye Purchase Return use karein.');
+        }
+
         $request->validate([
             'admin_password'      => 'required|string',
             'cancellation_reason' => 'required|string|min:4|max:500',
@@ -313,14 +368,8 @@ class PurchaseController extends Controller
         }
 
         DB::transaction(function () use ($purchase, $request) {
-            // 1. Revert payment back to account if paid
-            if ($purchase->account_id && (float)$purchase->paid_amount > 0) {
-                $account = Account::find($purchase->account_id);
-                if ($account) {
-                    $account->credit((float)$purchase->paid_amount);
-                }
-                FinanceTransaction::where('reference_number', $purchase->purchase_number)->delete();
-            }
+            // 1. Revert only this bill's own payment vouchers
+            $this->revertPurchasePayments($purchase);
 
             // 2. Revert supplier balance due if any
             $due = (float)$purchase->total_cost - (float)$purchase->paid_amount;
@@ -331,7 +380,7 @@ class PurchaseController extends Controller
                 }
             }
 
-            // 3. Revert only the stock that was actually received through GRNs.
+            // 3. Revert only the stock that was actually received through GRNs (minus any already-returned qty).
             // In-transit quantities were never added, so they must not be removed.
             foreach ($purchase->items as $item) {
                 $received = (float) $item->received_quantity;
@@ -339,9 +388,23 @@ class PurchaseController extends Controller
                     continue;
                 }
 
+                $alreadyReturned = (float) ProductReturn::where('type', 'Purchase')
+                    ->where('reference_id', $purchase->id)
+                    ->where('product_id', $item->product_id)
+                    ->where('variant_id', $item->variant_id)
+                    ->where(function ($q) {
+                        $q->whereNull('direction')->orWhere('direction', 'out');
+                    })
+                    ->sum(DB::raw('CASE WHEN base_quantity > 0 THEN base_quantity ELSE quantity END'));
+
+                $revertQty = max(0.0, $received - $alreadyReturned);
+                if ($revertQty <= 0.00001) {
+                    continue;
+                }
+
                 $product = Product::find($item->product_id);
                 if ($product) {
-                    $this->inventory->change($product, -$received, [
+                    $this->inventory->change($product, -$revertQty, [
                         'warehouse_id' => $purchase->warehouse_id,
                         'variant_id' => $item->variant_id,
                         'type' => 'Purchase Return',
@@ -397,6 +460,43 @@ class PurchaseController extends Controller
         $baseQty = $isSubUnit ? ($unitQty * (float) $product->conversion_factor) : $unitQty;
 
         return [$product, null, $unit, $unitQty, $baseQty, $isSubUnit];
+    }
+
+    /**
+     * Reverse only the payment vouchers that belong to this purchase bill.
+     * Manually recorded supplier payments and later recoveries stay untouched.
+     */
+    protected function revertPurchasePayments(Purchase $purchase): void
+    {
+        $payments = FinanceTransaction::where('category', 'supplier_payment')
+            ->where(function ($query) use ($purchase) {
+                $query->where('purchase_id', $purchase->id)
+                    ->orWhere(function ($legacy) use ($purchase) {
+                        $legacy->whereNull('purchase_id')
+                            ->where('reference_number', $purchase->purchase_number)
+                            ->where('notes', 'like', 'Purchase payment%');
+                    });
+            })
+            ->get();
+
+        if ($payments->isEmpty()) {
+            if ($purchase->account_id && (float) $purchase->paid_amount > 0) {
+                $account = Account::find($purchase->account_id);
+                if ($account) {
+                    $account->credit((float) $purchase->paid_amount);
+                }
+            }
+
+            return;
+        }
+
+        foreach ($payments as $payment) {
+            $account = Account::find($payment->account_id);
+            if ($account) {
+                $account->credit((float) $payment->amount);
+            }
+            $payment->delete();
+        }
     }
 
     protected function verifyAdminSecurity(Request $request): bool

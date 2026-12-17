@@ -22,10 +22,19 @@ class AccountController extends Controller
      */
     public function index()
     {
-        $accounts = Account::withCount('transactions')->get();
+        $accounts = Account::withCount('transactions')->whereNull('deleted_at')->get();
         $totalBalance = $accounts->sum('current_balance');
 
         return view('admin.finance.accounts.index', compact('accounts', 'totalBalance'));
+    }
+
+    /**
+     * Display soft-deleted accounts.
+     */
+    public function deleted()
+    {
+        $accounts = Account::withCount('transactions')->onlyTrashed()->get();
+        return view('admin.finance.accounts.deleted', compact('accounts'));
     }
 
     /**
@@ -135,7 +144,7 @@ class AccountController extends Controller
     }
 
     /**
-     * Remove the specified account.
+     * Remove / Deactivate the specified account.
      */
     public function destroy(Account $account)
     {
@@ -144,20 +153,40 @@ class AccountController extends Controller
         $hasBalance = abs((float)$account->current_balance) > 0.001;
 
         if ($hasTransactions || $hasIncoming || $hasBalance) {
-            $reasons = [];
-            if ($hasTransactions || $hasIncoming) $reasons[] = 'Finance transactions / Transfers mojood hain';
-            if ($hasBalance) $reasons[] = 'Account balance zero nahi hai (Rs. ' . number_format($account->current_balance, 2) . ')';
+            // Deactivate instead of delete when there are transactions / balance
+            $account->update(['is_active' => false]);
+
+            if (class_exists(AuditLog::class)) {
+                AuditLog::record('Account Deactivated', "Account: {$account->name} deactivated (has transactions/balance)");
+            }
 
             return redirect()->route('admin.finance.accounts.index')
-                ->with('error', "Account '{$account->name}' delete nahi ho sakta kyunke is se ledger / transactions connect hain: " . implode(', ', $reasons) . ".");
+                ->with('info', "Account '{$account->name}' delete nahi kiya gaya kyunke isme transactions / balance mojood hai. Isay unactive (deactivate) kar diya gaya hai.");
         }
 
         $account->delete();
 
         if (class_exists(AuditLog::class)) {
-            AuditLog::record('Account Deleted', "Account: {$account->name} deleted");
+            AuditLog::record('Account Deleted', "Account: {$account->name} soft-deleted");
         }
 
-        return redirect()->route('admin.finance.accounts.index')->with('success', "Account '{$account->name}' kamiyabi se delete ho gaya.");
+        return redirect()->route('admin.finance.accounts.index')
+            ->with('success', "Account '{$account->name}' kamiyabi se delete ho gaya (soft delete).");
+    }
+
+    /**
+     * Restore a soft-deleted account.
+     */
+    public function restore(Account $account)
+    {
+        $account->restore();
+        $account->update(['is_active' => true]);
+
+        if (class_exists(AuditLog::class)) {
+            AuditLog::record('Account Restored', "Account: {$account->name} restored");
+        }
+
+        return redirect()->route('admin.finance.accounts.deleted')
+            ->with('success', "Account '{$account->name}' restore kar diya gaya.");
     }
 }

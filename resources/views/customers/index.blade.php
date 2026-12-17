@@ -15,75 +15,101 @@
 
     <div class="card shadow-sm border-0">
         <div class="card-body">
-            <table class="table table-hover align-middle datatable">
-                <thead class="table-light">
-                    <tr>
-                        <th>#</th>
-                        <th>Name</th>
-                        <th>Phone</th>
-                        <th>Address</th>
-                        <th>Balance</th>
-                        <th>Credit Allowed</th>
-                        <th>Credit Limit</th>
-                        <th>Sales</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($customers as $customer)
-                    <tr>
-                        <td>{{ $loop->iteration }}</td>
-                        <td>
-                            <span class="fw-bold text-dark">{{ $customer->name }}</span>
-                        </td>
-                        <td>{{ $customer->phone ?: '-' }}</td>
-                        <td>{{ Str::limit($customer->address, 30) ?: '-' }}</td>
-                        <td>
-                            <span class="fw-bold {{ $customer->balance > 0 ? 'text-danger' : 'text-success' }}">
-                                Rs. {{ number_format($customer->balance, 2) }}
-                            </span>
-                        </td>
-                        <td>
-                            @if($customer->credit_allowed ?? true)
-                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-                                    <i class="bi bi-check-circle me-1"></i> Allowed
-                                </span>
-                            @else
-                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
-                                    <i class="bi bi-x-circle me-1"></i> Blocked
-                                </span>
-                            @endif
-                        </td>
-                        <td>
-                            @if(($customer->credit_limit ?? 0) > 0)
-                                <span class="fw-semibold text-dark">Rs. {{ number_format($customer->credit_limit, 2) }}</span>
-                            @else
-                                <span class="badge bg-light text-muted border px-2 py-1">Unlimited</span>
-                            @endif
-                        </td>
-                        <td><span class="badge bg-info">{{ $customer->sales_count ?? $customer->sales->count() }}</span></td>
-                        <td class="text-end">
-                            @if(auth()->user()->hasPermission('customers.payment') || auth()->user()->hasPermission('finance.payment_in'))
-                            <a href="{{ route('admin.finance.payment-in.create', ['customer_id' => $customer->id]) }}" class="btn btn-sm btn-success" title="Receive Payment (Wasooli)"><i class="bi bi-cash-coin"></i></a>
-                            @endif
-                            @if(auth()->user()->hasPermission('customers.edit'))
-                            <button type="button" class="btn btn-sm btn-warning" 
-                                    onclick="editCustomer({{ $customer->id }}, '{{ addslashes($customer->name) }}', '{{ addslashes($customer->phone ?? '') }}', '{{ addslashes($customer->address ?? '') }}', {{ (float)$customer->balance }}, {{ ($customer->credit_allowed ?? true) ? 1 : 0 }}, {{ (float)($customer->credit_limit ?? 0) }})" 
-                                    title="Edit Customer">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                            @endif
-                            @if(auth()->user()->hasPermission('customers.delete'))
-                            <form action="{{ route('admin.customers.destroy', $customer) }}" method="POST" class="d-inline">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Kya aap is customer ko delete karna chahte hain?')" title="Delete"><i class="bi bi-trash"></i></button>
-                            </form>
-                            @endif
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <!-- Tabs: Active / Deleted -->
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a class="nav-link active show text-primary fw-bold" id="tab-active" data-bs-toggle="tab" href="#active-customers">
+                        <i class="bi bi-check-circle me-1"></i> Active Customers
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-muted fw-bold" id="tab-deleted" data-bs-toggle="tab" href="{{ route('admin.customers.deleted') }}">
+                        <i class="bi bi-trash me-1"></i> Deleted Customers
+                    </a>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade active show" id="active-customers">
+                    <table class="table table-hover align-middle datatable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Name</th>
+                                <th>Phone</th>
+                                <th>Address</th>
+                                <th>Balance</th>
+                                <th>Credit Allowed</th>
+                                <th>Credit Limit</th>
+                                <th>Sales</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($customers as $customer)
+                            <tr>
+                                <td>{{ $loop->iteration }}</td>
+                                <td>
+                                    <span class="fw-bold text-dark">{{ $customer->name }}</span>
+                                </td>
+                                <td>{{ $customer->phone ?: '-' }}</td>
+                                <td>{{ Str::limit($customer->address, 30) ?: '-' }}</td>
+                                <td>
+                                    <span class="fw-bold {{ $customer->balance > 0 ? 'text-danger' : 'text-success' }}">
+                                        Rs. {{ number_format($customer->balance, 2) }}
+                                    </span>
+                                </td>
+                                <td>
+                                    @if($customer->credit_allowed ?? true)
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                            <i class="bi bi-check-circle me-1"></i> Allowed
+                                        </span>
+                                    @else
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                                            <i class="bi bi-x-circle me-1"></i> Blocked
+                                        </span>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if(($customer->credit_limit ?? 0) > 0)
+                                        <span class="fw-semibold text-dark">Rs. {{ number_format($customer->credit_limit, 2) }}</span>
+                                    @else
+                                        <span class="badge bg-light text-muted border px-2 py-1">Unlimited</span>
+                                    @endif
+                                </td>
+                                <td><span class="badge bg-info">{{ $customer->sales_count ?? $customer->sales->count() }}</span></td>
+                                <td class="text-end">
+                                    @if(auth()->user()->hasPermission('customers.payment') || auth()->user()->hasPermission('finance.payment_in'))
+                                    <a href="{{ route('admin.finance.payment-in.create', ['customer_id' => $customer->id]) }}" class="btn btn-sm btn-success" title="Receive Payment (Wasooli)"><i class="bi bi-cash-coin"></i></a>
+                                    @endif
+                                    @if(auth()->user()->hasPermission('customers.edit'))
+                                    <button type="button" class="btn btn-sm btn-warning" 
+                                            onclick="editCustomer({{ $customer->id }}, '{{ addslashes($customer->name) }}', '{{ addslashes($customer->phone ?? '') }}', '{{ addslashes($customer->address ?? '') }}', {{ (float)$customer->balance }}, {{ ($customer->credit_allowed ?? true) ? 1 : 0 }}, {{ (float)($customer->credit_limit ?? 0) }})" 
+                                            title="Edit Customer">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    @endif
+                                    @if(auth()->user()->hasPermission('customers.delete'))
+                                    @if($customer->sales_count > 0 || (float)$customer->balance != 0)
+                                    <button type="button" class="btn btn-sm btn-warning" 
+                                            onclick="confirmDeactivateCustomer({{ $customer->id }}, '{{ addslashes($customer->name) }}')"
+                                            title="Deactivate (has ledger/balance)">
+                                        <i class="bi bi-pause-circle"></i> Unactive
+                                    </button>
+                                    @else
+                                    <form action="{{ route('admin.customers.destroy', $customer) }}" method="POST" class="d-inline" onsubmit="return confirmDeleteCustomer(event, '{{ addslashes($customer->name) }}');">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-danger" title="Delete"><i class="bi bi-trash"></i> Delete</button>
+                                    </form>
+                                    @endif
+                                    @endif
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -263,6 +289,30 @@ function editCustomer(id, name, phone, address, balance, creditAllowed, creditLi
 
     var modal = new bootstrap.Modal(document.getElementById('editCustomerModal'));
     modal.show();
+}
+
+function confirmDeactivateCustomer(id, name) {
+    if(confirm("Kya aap is customer '" + name + "' ko unactive (deactivate) karna chahte hain? Iske ledger/sales ya balance mojood hai, isliye ye delete nahi hoga, sirf unactive hoga.")) {
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/admin/customers/' + id;
+        var csrf = document.createElement('input');
+        csrf.type = 'hidden';
+        csrf.name = '_token';
+        csrf.value = document.querySelector('meta[name="csrf-token"]').content;
+        form.appendChild(csrf);
+        var method = document.createElement('input');
+        method.type = 'hidden';
+        method.name = '_method';
+        method.value = 'DELETE';
+        form.appendChild(method);
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function confirmDeleteCustomer(event, name) {
+    return confirm("Kya aap is customer '" + name + "' ko delete karna chahte hain? Iske koi ledger/record nahi hai, isliye ye delete ho jayega.");
 }
 </script>
 @endpush

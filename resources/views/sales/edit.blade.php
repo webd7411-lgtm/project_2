@@ -96,7 +96,7 @@
                                                     data-product-type="{{ $p->product_type ?? 'normal' }}"
                                                     data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'selling_price' => (float) $v->selling_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-stock="{{ (float)$p->quantity }}">
-                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
+                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ fmt_qty($p->quantity) }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -144,7 +144,7 @@
                                                     data-product-type="{{ $p->product_type ?? 'normal' }}"
                                                     data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'selling_price' => (float) $v->selling_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-stock="{{ (float)$p->quantity }}">
-                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
+                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ fmt_qty($p->quantity) }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -257,25 +257,25 @@
             var qty = parseFloat(row.querySelector('.qty').value) || 0;
             var price = parseFloat(row.querySelector('.price').value) || 0;
             var rowTotal = qty * price;
-            row.querySelector('.row-total').textContent = rowTotal.toFixed(2);
+            row.querySelector('.row-total').textContent = window.fmtNum(rowTotal);
             row.querySelector('.row-total-input').value = rowTotal.toFixed(2);
             subtotal += rowTotal;
         });
 
-        document.getElementById('subtotalDisplay').textContent = subtotal.toFixed(2);
+        document.getElementById('subtotalDisplay').textContent = window.fmtNum(subtotal);
         document.getElementById('subtotalInput').value = subtotal.toFixed(2);
 
         var discount = parseFloat(discountInput.value) || 0;
         var tax = parseFloat(taxInput.value) || 0;
         var grandTotal = Math.max(0, subtotal - discount + tax);
 
-        document.getElementById('totalDisplay').textContent = grandTotal.toFixed(2);
+        document.getElementById('totalDisplay').textContent = window.fmtNum(grandTotal);
         document.getElementById('totalInput').value = grandTotal.toFixed(2);
 
         var paid = parseFloat(paidInput.value) || 0;
         var due = Math.max(0, grandTotal - paid);
         var dueEl = document.getElementById('dueDisplay');
-        dueEl.textContent = 'Rs. ' + due.toFixed(2);
+        dueEl.textContent = 'Rs. ' + window.fmtNum(due);
         if (due > 0) {
             dueEl.className = 'fw-bold fs-6 text-danger';
         } else {
@@ -398,7 +398,7 @@
                 var chosen = this.options[this.selectedIndex];
                 if (chosen && chosen.value) {
                     var price = parseFloat(chosen.getAttribute('data-selling-price')) || 0;
-                    if (price > 0) priceInput.value = price.toFixed(2);
+                    if (price > 0) priceInput.value = window.fmtNum(price);
                     var stock = chosen.getAttribute('data-variant-stock');
                     row.querySelector('.stock-preview').innerHTML = '<span class="badge bg-info text-dark"><i class="bi bi-box-seam me-1"></i> ' + chosen.textContent + '</span>';
                 }

@@ -84,7 +84,7 @@
                                                     data-product-type="{{ $p->product_type ?? 'normal' }}"
                                                     data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'purchase_price' => (float) $v->purchase_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-sub-cost="{{ (float)($p->sub_unit_purchase_price ?: ($p->purchase_price * ($p->conversion_factor ?: 1))) }}">
-                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
+                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ fmt_qty($p->quantity) }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -130,7 +130,7 @@
                                                     data-product-type="{{ $p->product_type ?? 'normal' }}"
                                                     data-variants="{{ $p->activeVariants->map(fn($v) => ['id' => $v->id, 'name' => $v->name, 'purchase_price' => (float) $v->purchase_price, 'quantity' => (float) $v->quantity])->values()->toJson() }}"
                                                     data-sub-cost="{{ (float)($p->sub_unit_purchase_price ?: ($p->purchase_price * ($p->conversion_factor ?: 1))) }}">
-                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ $p->quantity + 0 }} {{ $p->unit ?: 'pc' }}
+                                                {{ $p->name }} ({{ $p->barcode }}) - Stock: {{ fmt_qty($p->quantity) }} {{ $p->unit ?: 'pc' }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -230,14 +230,14 @@
             var qty = parseFloat(row.querySelector('.qty').value) || 0;
             var price = parseFloat(row.querySelector('.cost-price').value) || 0;
             var rowTotal = qty * price;
-            row.querySelector('.row-total').textContent = rowTotal.toFixed(2);
+            row.querySelector('.row-total').textContent = window.fmtNum(rowTotal);
             total += rowTotal;
         });
 
         var discountEl = document.getElementById('purchase_discount');
         var billDiscount = discountEl ? (parseFloat(discountEl.value) || 0) : 0;
         var payable = Math.max(0, total - billDiscount);
-        document.getElementById('totalCost').textContent = payable.toFixed(2);
+        document.getElementById('totalCost').textContent = window.fmtNum(payable);
         document.getElementById('totalCostInput').value = payable.toFixed(2);
         total = payable;
 
@@ -366,7 +366,7 @@
                 var chosen = this.options[this.selectedIndex];
                 if (chosen && chosen.value) {
                     var price = parseFloat(chosen.getAttribute('data-purchase-price')) || 0;
-                    if (price > 0) costInput.value = price.toFixed(2);
+                    if (price > 0) costInput.value = window.fmtNum(price);
                 }
                 calculateTotal();
             });

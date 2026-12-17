@@ -101,12 +101,12 @@
                                     <td><a href="{{ route('admin.purchases.show', $p) }}" class="font-monospace fw-semibold">{{ $p->purchase_number }}</a></td>
                                     <td>{{ $p->supplier->name ?? '-' }}</td>
                                     <td class="small">{{ \Carbon\Carbon::parse($p->purchase_date)->format('d M Y') }}</td>
-                                    <td class="text-end">{{ $t['ordered'] + 0 }}</td>
-                                    <td class="text-end">{{ $t['dispatched'] + 0 }}</td>
-                                    <td class="text-end text-success">{{ $t['received'] + 0 }}</td>
-                                    <td class="text-end text-primary fw-semibold">{{ $t['in_transit'] + 0 }}</td>
-                                    <td class="text-end text-warning">{{ $t['damaged'] + 0 }}</td>
-                                    <td class="text-end text-danger">{{ $t['short'] + 0 }}</td>
+                                    <td class="text-end">{{ fmt_qty($t['ordered']) }}</td>
+                                    <td class="text-end">{{ fmt_qty($t['dispatched']) }}</td>
+                                    <td class="text-end text-success">{{ fmt_qty($t['received']) }}</td>
+                                    <td class="text-end text-primary fw-semibold">{{ fmt_qty($t['in_transit']) }}</td>
+                                    <td class="text-end text-warning">{{ fmt_qty($t['damaged']) }}</td>
+                                    <td class="text-end text-danger">{{ fmt_qty($t['short']) }}</td>
                                     <td class="text-center"><span class="badge bg-{{ $p->status_color }}">{{ $p->status_label }}</span></td>
                                     <td class="text-end small">{{ $p->bilties->pluck('bilty_number')->implode(', ') ?: '—' }}</td>
                                 </tr>
@@ -171,8 +171,8 @@
                             <tr>
                                 <td class="fw-semibold">{{ $supplier }}</td>
                                 <td class="text-end">{{ $data['purchases'] }}</td>
-                                <td class="text-end text-danger">{{ $data['pending'] + 0 }}</td>
-                                <td class="text-end text-primary">{{ $data['in_transit'] + 0 }}</td>
+                                <td class="text-end text-danger">{{ fmt_qty($data['pending']) }}</td>
+                                <td class="text-end text-primary">{{ fmt_qty($data['in_transit']) }}</td>
                             </tr>
                             @empty
                             <tr><td colspan="4" class="text-center py-4 text-muted">Kisi supplier ka pending goods nahi.</td></tr>
@@ -194,9 +194,9 @@
                                 <td class="small">{{ $receipt->purchase->purchase_number ?? '-' }}</td>
                                 <td class="small">{{ $receipt->purchase->supplier->name ?? '-' }}</td>
                                 <td class="small">{{ $receipt->bilty->bilty_number ?? '—' }}</td>
-                                <td class="text-end text-success">{{ $receipt->total_received + 0 }}</td>
-                                <td class="text-end text-warning">{{ $receipt->total_damaged + 0 }}</td>
-                                <td class="text-end text-danger">{{ $receipt->total_short + 0 }}</td>
+                                <td class="text-end text-success">{{ fmt_qty($receipt->total_received) }}</td>
+                                <td class="text-end text-warning">{{ fmt_qty($receipt->total_damaged) }}</td>
+                                <td class="text-end text-danger">{{ fmt_qty($receipt->total_short) }}</td>
                             </tr>
                             @empty
                             <tr><td colspan="8" class="text-center py-4 text-muted">Koi receiving history nahi.</td></tr>
@@ -218,7 +218,7 @@
                                     <td class="small">{{ $line->receipt->receipt_date ? $line->receipt->receipt_date->format('d M Y') : '-' }}</td>
                                     <td class="small">{{ $line->product->name ?? '-' }}</td>
                                     <td class="small">{{ $line->variant->name ?? '—' }}</td>
-                                    <td class="text-end text-warning fw-semibold">{{ $line->damaged_quantity + 0 }}</td>
+                                    <td class="text-end text-warning fw-semibold">{{ fmt_qty($line->damaged_quantity) }}</td>
                                 </tr>
                                 @empty
                                 <tr><td colspan="4" class="text-center text-muted py-3">Koi damaged goods nahi.</td></tr>
@@ -236,7 +236,7 @@
                                     <td class="small">{{ $line->receipt->receipt_date ? $line->receipt->receipt_date->format('d M Y') : '-' }}</td>
                                     <td class="small">{{ $line->product->name ?? '-' }}</td>
                                     <td class="small">{{ $line->variant->name ?? '—' }}</td>
-                                    <td class="text-end text-danger fw-semibold">{{ $line->short_quantity + 0 }}</td>
+                                    <td class="text-end text-danger fw-semibold">{{ fmt_qty($line->short_quantity) }}</td>
                                 </tr>
                                 @empty
                                 <tr><td colspan="4" class="text-center text-muted py-3">Koi short goods nahi.</td></tr>

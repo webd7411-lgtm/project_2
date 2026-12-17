@@ -32,9 +32,9 @@
                             @error('address') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Balance</label>
-                            <input type="number" step="0.01" name="balance" class="form-control @error('balance') is-invalid @enderror" value="{{ old('balance', $supplier->balance) }}">
-                            @error('balance') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <label class="form-label">Current Balance (Rs)</label>
+                            <input type="text" class="form-control bg-light" value="{{ number_format((float) $supplier->balance, 2) }}" readonly disabled>
+                            <small class="text-muted">Balance direct edit nahi ho sakta — sirf purchases, returns aur payments (ledger) se update hota hai.</small>
                         </div>
                         <button type="submit" class="btn btn-primary">Update Supplier</button>
                         <a href="{{ route('admin.suppliers.index') }}" class="btn btn-secondary">Cancel</a>

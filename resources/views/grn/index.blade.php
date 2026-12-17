@@ -54,9 +54,9 @@
                         <td><a href="{{ route('admin.purchases.show', $receipt->purchase) }}" class="font-monospace">{{ $receipt->purchase->purchase_number ?? '-' }}</a></td>
                         <td>{{ $receipt->purchase->supplier->name ?? '-' }}</td>
                         <td class="small">{{ $receipt->bilty->bilty_number ?? '-' }}</td>
-                        <td class="text-end text-success fw-semibold">{{ $receipt->total_received + 0 }}</td>
-                        <td class="text-end text-warning">{{ $receipt->total_damaged + 0 }}</td>
-                        <td class="text-end text-danger">{{ $receipt->total_short + 0 }}</td>
+                        <td class="text-end text-success fw-semibold">{{ fmt_qty($receipt->total_received) }}</td>
+                        <td class="text-end text-warning">{{ fmt_qty($receipt->total_damaged) }}</td>
+                        <td class="text-end text-danger">{{ fmt_qty($receipt->total_short) }}</td>
                         <td class="text-end pe-3">
                             <a href="{{ route('admin.grn.show', $receipt) }}" class="btn btn-sm btn-info text-white"><i class="bi bi-eye"></i></a>
                             <a href="{{ route('admin.grn.print', $receipt) }}" data-print-inline="true" class="btn btn-sm btn-outline-secondary" title="Print"><i class="bi bi-printer"></i></a>

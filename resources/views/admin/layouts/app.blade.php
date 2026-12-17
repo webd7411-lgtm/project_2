@@ -2,13 +2,36 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#0a1322">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ \App\Models\Setting::getValue('shop_name', 'Ali Cut Peace') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
     <title>@yield('title', 'Dashboard') - {{ \App\Models\Setting::getValue('shop_name', 'Ali Cut Peace') }}</title>
+
+    <!-- Theme bootstrap: runs before first paint so dark mode never flashes light -->
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('acp-theme') === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) { /* storage blocked */ }
+        })();
+    </script>
     <!-- Bootstrap Icons & Fonts -->
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    
+
+    <!-- Premium Typography (CDN — zero build step) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <!-- Static Assets (Zero NPM Dependency) -->
     @php
         $hasManifest = file_exists(public_path('build/manifest.json'));
@@ -28,14 +51,20 @@
     @else
         <script src="{{ asset('js/app.js') }}"></script>
     @endif
+    <script src="{{ asset('js/number-format.js') }}?v={{ filemtime(public_path('js/number-format.js')) }}"></script>
     <link rel="stylesheet" href="{{ asset('css/responsive-premium.css') }}?v={{ filemtime(public_path('css/responsive-premium.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-theme.css') }}?v={{ filemtime(public_path('css/acp-theme.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-motion.css') }}?v={{ filemtime(public_path('css/acp-motion.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-shell.css') }}?v={{ filemtime(public_path('css/acp-shell.css')) }}">
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('css/acp-responsive.css') }}?v={{ filemtime(public_path('css/acp-responsive.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-mobile-premium.css') }}?v={{ filemtime(public_path('css/acp-mobile-premium.css')) }}">
     <style>
         /* Top Navbar Global & Mobile App Styling */
         .top-navbar {
-            background: #0f172a !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+            background: linear-gradient(120deg, #050a13 0%, #0e1a2e 55%, #0a1322 100%) !important;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.22) !important;
+            box-shadow: 0 14px 34px -22px rgba(5, 10, 19, 0.95) !important;
             padding-top: 0.4rem !important;
             padding-bottom: 0.4rem !important;
             min-height: 56px;
@@ -44,14 +73,14 @@
             width: 36px;
             height: 36px;
             border-radius: 10px;
-            background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
-            color: #fff;
+            background: linear-gradient(135deg, #ecd27f 0%, #d4af37 50%, #b8912a 100%);
+            color: #050a13;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             font-size: 1.15rem;
             flex-shrink: 0;
-            box-shadow: 0 4px 10px rgba(124, 58, 237, 0.3);
+            box-shadow: 0 6px 16px -6px rgba(184, 145, 42, 0.75);
         }
         .brand-logo-img {
             height: 36px;
@@ -153,7 +182,7 @@
         }
     </style>
 </head>
-<body>
+<body class="{{ request()->routeIs('admin.sales.pos') ? 'is-pos-page' : '' }}">
 
     <!-- TOP NAVBAR (Primary navigation on Laptop / Desktop; Brand & mobile toggle on Mobile) -->
     <nav class="navbar navbar-expand-lg top-navbar sticky-top">
@@ -247,7 +276,9 @@
                             @endif
                             @if(auth()->user()->hasPermission('returns'))
                             <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
-                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.sales*') ? 'active' : '' }}" href="{{ route('admin.returns.sales') }}"><i class="bi bi-arrow-return-left me-2 text-danger"></i> Sales Return</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.sales') ? 'active' : '' }}" href="{{ route('admin.returns.sales') }}"><i class="bi bi-arrow-return-left me-2 text-danger"></i> Sales Return</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.sales.new*') ? 'active' : '' }}" href="{{ route('admin.returns.sales.new') }}"><i class="bi bi-plus-circle me-2 text-warning"></i> New Sale Return</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.sales.exchange*') ? 'active' : '' }}" href="{{ route('admin.returns.sales.exchange') }}"><i class="bi bi-arrow-left-right me-2 text-info"></i> Sale Exchange</a></li>
                             @endif
                         </ul>
                     </li>
@@ -269,7 +300,9 @@
                             @endif
                             @if(auth()->user()->hasPermission('returns'))
                             <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
-                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.purchases*') ? 'active' : '' }}" href="{{ route('admin.returns.purchases') }}"><i class="bi bi-arrow-return-right me-2 text-warning"></i> Purchase Return</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.purchases') ? 'active' : '' }}" href="{{ route('admin.returns.purchases') }}"><i class="bi bi-arrow-return-right me-2 text-warning"></i> Purchase Return</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.purchases.new*') ? 'active' : '' }}" href="{{ route('admin.returns.purchases.new') }}"><i class="bi bi-plus-circle me-2 text-success"></i> New Purchase Return</a></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('admin.returns.purchases.exchange*') ? 'active' : '' }}" href="{{ route('admin.returns.purchases.exchange') }}"><i class="bi bi-arrow-left-right me-2 text-info"></i> Purchase Exchange</a></li>
                             @endif
                         </ul>
                     </li>
@@ -345,8 +378,25 @@
                 </ul>
             </div>
 
-            <!-- Right Side Controls (POS Sale & Cashbook Quick Buttons & Profile) -->
+            <!-- Right Side Controls (Search, Theme, Alerts, POS Sale & Cashbook Quick Buttons & Profile) -->
             <div class="d-flex align-items-center gap-1.5 gap-sm-2 ms-auto flex-shrink-0">
+                <button type="button"
+                        class="acp-search-trigger"
+                        data-acp-palette-open
+                        aria-label="Search (Ctrl + K)">
+                    <i class="bi bi-search"></i>
+                    <span class="acp-search-label">Search…</span>
+                    <span class="acp-kbd d-none d-xl-inline-flex">Ctrl K</span>
+                </button>
+
+                <button type="button"
+                        class="acp-nav-btn"
+                        data-acp-theme-toggle
+                        aria-label="Switch to dark mode"
+                        title="Switch to dark mode"></button>
+
+                @include('admin.partials.notifications')
+
                 @if(auth()->user()->hasAnyPermission(['reports', 'finance']))
                 <a href="{{ route('admin.reports.cashbook') }}" 
                    class="btn btn-sm fw-bold d-none d-md-inline-flex align-items-center gap-1.5 shadow-sm px-2.5 py-1 text-white"
@@ -505,8 +555,14 @@
                     </li>
                     @endif
                     @if(auth()->user()->hasPermission('returns'))
-                    <li class="{{ request()->routeIs('admin.returns.sales*') ? 'active' : '' }}">
+                    <li class="{{ request()->routeIs('admin.returns.sales') ? 'active' : '' }}">
                         <a href="{{ route('admin.returns.sales') }}"><i class="bi bi-arrow-return-left"></i> Sales Return</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.returns.sales.new*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.returns.sales.new') }}"><i class="bi bi-plus-circle"></i> New Sale Return</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.returns.sales.exchange*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.returns.sales.exchange') }}"><i class="bi bi-arrow-left-right"></i> Sale Exchange</a>
                     </li>
                     @endif
                 </ul>
@@ -538,8 +594,14 @@
                     </li>
                     @endif
                     @if(auth()->user()->hasPermission('returns'))
-                    <li class="{{ request()->routeIs('admin.returns.purchases*') ? 'active' : '' }}">
+                    <li class="{{ request()->routeIs('admin.returns.purchases') ? 'active' : '' }}">
                         <a href="{{ route('admin.returns.purchases') }}"><i class="bi bi-arrow-return-right"></i> Purchase Return</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.returns.purchases.new*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.returns.purchases.new') }}"><i class="bi bi-plus-circle"></i> New Purchase Return</a>
+                    </li>
+                    <li class="{{ request()->routeIs('admin.returns.purchases.exchange*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.returns.purchases.exchange') }}"><i class="bi bi-arrow-left-right"></i> Purchase Exchange</a>
                     </li>
                     @endif
                 </ul>
@@ -654,6 +716,13 @@
 
             <hr style="border-color: rgba(255,255,255,0.1);">
 
+            <!-- Install Mobile App (PWA Add to Home Screen) -->
+            <li class="d-none" data-acp-install-btn>
+                <a href="#" class="acp-sidebar-install-link">
+                    <i class="bi bi-download text-warning"></i> Install Mobile App
+                </a>
+            </li>
+
             <!-- Profile & Logout -->
             <li>
                 <a href="{{ route('profile.edit') }}"><i class="bi bi-person-circle"></i> Profile</a>
@@ -671,17 +740,47 @@
         @csrf
     </form>
 
+    @unless(request()->routeIs('admin.sales.pos'))
+    <nav class="acp-mobile-bottom-nav" aria-label="Primary navigation">
+        @if(auth()->user()->hasPermission('dashboard'))
+        <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard*') ? 'active' : '' }}" @if(request()->routeIs('admin.dashboard*')) aria-current="page" @endif>
+            <i class="bi bi-grid-1x2-fill"></i><span>Home</span>
+        </a>
+        @endif
+        @if(auth()->user()->hasPermission('sales'))
+        <a href="{{ route('admin.sales.pos') }}" class="{{ request()->routeIs('admin.sales.pos') ? 'active' : '' }}" @if(request()->routeIs('admin.sales.pos')) aria-current="page" @endif>
+            <i class="bi bi-cart-check-fill"></i><span>POS</span>
+        </a>
+        @endif
+        @if(auth()->user()->hasPermission('products'))
+        <a href="{{ route('admin.products.index') }}" class="{{ request()->routeIs('admin.products*') ? 'active' : '' }}" @if(request()->routeIs('admin.products*')) aria-current="page" @endif>
+            <i class="bi bi-box-seam-fill"></i><span>Products</span>
+        </a>
+        @endif
+        @if(auth()->user()->hasAnyPermission(['reports', 'finance']))
+        <a href="{{ route('admin.reports.cashbook') }}" class="{{ request()->routeIs('admin.reports*', 'admin.finance*') ? 'active' : '' }}" @if(request()->routeIs('admin.reports*', 'admin.finance*')) aria-current="page" @endif>
+            <i class="bi bi-bar-chart-line-fill"></i><span>Reports</span>
+        </a>
+        @endif
+        <button type="button" data-acp-mobile-menu aria-label="Open navigation menu">
+            <i class="bi bi-grid"></i><span>More</span>
+        </button>
+    </nav>
+    @endunless
+
     <!-- Main Page Content -->
     <main id="content">
         <div class="page-content p-3 p-md-4">
+            @include('admin.partials.breadcrumbs')
+
             @if (session('success'))
-                <div class="alert alert-success alert-dismissible fade show">
+                <div class="alert alert-success alert-dismissible fade show" data-acp-flash="success">
                     <i class="bi bi-check-circle me-2"></i> {{ session('success') }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             @endif
             @if (session('error'))
-                <div class="alert alert-danger alert-dismissible fade show">
+                <div class="alert alert-danger alert-dismissible fade show" data-acp-flash="danger">
                     <i class="bi bi-exclamation-triangle me-2"></i> {{ session('error') }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
@@ -691,11 +790,36 @@
         </div>
     </main>
 
+    @include('admin.partials.command-palette')
+
 @if(app(\App\Services\AiPermissionService::class)->canUseAssistant(auth()->user()))
 @include('admin.partials.ai-chat-widget')
 @endif
 
+    <!-- Native PWA Install App Banner (Add to Home Screen — Zero APK) -->
+    <div id="acpInstallBanner" class="acp-install-banner" role="region" aria-label="Install Mobile App">
+        <div class="acp-install-banner-left">
+            <span class="acp-install-icon"><i class="bi bi-gem"></i></span>
+            <div class="acp-install-text">
+                <strong>{{ \App\Models\Setting::getValue('shop_name', 'Ali Cut Peace') }} App</strong>
+                <span>Add to Home Screen • Fast App Mode</span>
+            </div>
+        </div>
+        <div class="acp-install-actions">
+            <button type="button" class="acp-install-cta" data-acp-install-btn>
+                <i class="bi bi-download"></i> Install
+            </button>
+            <button type="button" class="acp-install-close" data-acp-install-dismiss aria-label="Dismiss install banner">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+
+<script src="{{ asset('js/acp-ui.js') }}?v={{ filemtime(public_path('js/acp-ui.js')) }}"></script>
+<script src="{{ asset('js/acp-shell.js') }}?v={{ filemtime(public_path('js/acp-shell.js')) }}"></script>
 <script src="{{ asset('js/responsive-premium.js') }}?v={{ filemtime(public_path('js/responsive-premium.js')) }}"></script>
+<script src="{{ asset('js/acp-responsive.js') }}?v={{ filemtime(public_path('js/acp-responsive.js')) }}"></script>
+<script src="{{ asset('js/acp-pwa.js') }}?v={{ filemtime(public_path('js/acp-pwa.js')) }}"></script>
 @stack('scripts')
 </body>
 </html>

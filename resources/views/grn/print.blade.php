@@ -54,10 +54,10 @@
                 <td>{{ $i + 1 }}</td>
                 <td>{{ $line->product->name ?? 'Deleted' }}</td>
                 <td>{{ $line->variant->name ?? '-' }}</td>
-                <td class="text-end">{{ $line->ordered_quantity + 0 }}</td>
-                <td class="text-end">{{ $line->received_quantity + 0 }}</td>
-                <td class="text-end">{{ $line->damaged_quantity + 0 }}</td>
-                <td class="text-end">{{ $line->short_quantity + 0 }}</td>
+                <td class="text-end">{{ fmt_qty($line->ordered_quantity) }}</td>
+                <td class="text-end">{{ fmt_qty($line->received_quantity) }}</td>
+                <td class="text-end">{{ fmt_qty($line->damaged_quantity) }}</td>
+                <td class="text-end">{{ fmt_qty($line->short_quantity) }}</td>
                 <td>{{ $line->unit }}</td>
             </tr>
             @endforeach
@@ -65,9 +65,9 @@
         <tfoot class="table-light fw-bold">
             <tr>
                 <td colspan="4" class="text-end">Totals</td>
-                <td class="text-end">{{ $goodsReceipt->total_received + 0 }}</td>
-                <td class="text-end">{{ $goodsReceipt->total_damaged + 0 }}</td>
-                <td class="text-end">{{ $goodsReceipt->total_short + 0 }}</td>
+                <td class="text-end">{{ fmt_qty($goodsReceipt->total_received) }}</td>
+                <td class="text-end">{{ fmt_qty($goodsReceipt->total_damaged) }}</td>
+                <td class="text-end">{{ fmt_qty($goodsReceipt->total_short) }}</td>
                 <td></td>
             </tr>
         </tfoot>

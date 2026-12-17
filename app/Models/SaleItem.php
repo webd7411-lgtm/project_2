@@ -18,6 +18,7 @@ class SaleItem extends Model
         'unit_quantity',
         'base_quantity',
         'price',
+        'cost_price',
         'discount',
         'total',
     ];

@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="container-fluid">
+    @include('returns.partials.nav', ['side' => 'sales'])
     <div class="row">
         <div class="col-md-5">
             <div class="card">
@@ -44,6 +45,14 @@
                         <div class="mb-3">
                             <label class="form-label">Refund Amount</label>
                             <input type="number" step="0.01" name="refund_amount" class="form-control" min="0" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Refund Settlement</label>
+                            <select name="settlement" class="form-select">
+                                <option value="auto">Auto (Pehle Udhaar adjust, baqi Cash)</option>
+                                <option value="cash">Cash Refund (Account se ada karein)</option>
+                                <option value="due">Udhaar / Ledger Adjust (Customer balance kam karein)</option>
+                            </select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Refund Account (Khatay)</label>
@@ -91,11 +100,13 @@
                 <div class="card-header"><h5 class="mb-0">Return History</h5></div>
                 <div class="card-body">
                     <table class="table table-hover datatable">
-                        <thead><tr><th>Date</th><th>Product</th><th>Qty</th><th>Refund</th><th>Reason</th></tr></thead>
+                        <thead><tr><th>Date</th><th>Return #</th><th>Type</th><th>Product</th><th>Qty</th><th>Amount</th><th>Reason</th></tr></thead>
                         <tbody>
                             @foreach($returns as $r)
                             <tr>
                                 <td>{{ $r->return_date }}</td>
+                                <td>{{ $r->return_number ?: ($r->exchange_number ?: '-') }}</td>
+                                <td><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ $r->kind_label }}</span></td>
                                 <td>{{ $r->product->name ?? 'Deleted' }}@if($r->variant) <small class="badge bg-primary bg-opacity-10 text-primary border">{{ $r->variant->name }}</small>@endif</td>
                                 <td>{{ $r->quantity }}</td>
                                 <td>{{ number_format($r->refund_amount, 2) }}</td>

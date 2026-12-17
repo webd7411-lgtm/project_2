@@ -52,9 +52,9 @@
                 <td>{{ $purchase->purchase_number }}</td>
                 <td>{{ $purchase->supplier->name ?? '-' }}</td>
                 <td>{{ $purchase->supplier_invoice_no ?: '-' }}</td>
-                <td class="text-end">{{ $purchase->ordered_quantity + 0 }}</td>
-                <td class="text-end">{{ $purchase->received_quantity + 0 }}</td>
-                <td class="text-end">{{ $purchase->pending_quantity + 0 }}</td>
+                <td class="text-end">{{ fmt_qty($purchase->ordered_quantity) }}</td>
+                <td class="text-end">{{ fmt_qty($purchase->received_quantity) }}</td>
+                <td class="text-end">{{ fmt_qty($purchase->pending_quantity) }}</td>
             </tr>
             @endforeach
         </tbody>

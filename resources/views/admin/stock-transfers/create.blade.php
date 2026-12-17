@@ -59,11 +59,24 @@
                                 <select name="product_id[]" class="form-select transfer-product-select" required>
                                     <option value="">Select Product</option>
                                     @foreach($products as $p)
-                                    <option value="{{ $p->id }}" data-unit="{{ $p->unit ?: 'pc' }}" {{ $preselectProduct == $p->id ? 'selected' : '' }}>
-                                        {{ $p->name }} ({{ $p->barcode }}) - [Shop: {{ $p->shop_stock + 0 }} | Godam: {{ $p->godown_stock + 0 }}]
+                                    @php
+                                        $variantPayload = $p->variants->map(fn($v) => [
+                                            'id' => $v->id,
+                                            'name' => $v->name,
+                                            'qty' => (float) $v->quantity,
+                                        ])->values();
+                                    @endphp
+                                    <option value="{{ $p->id }}" data-unit="{{ $p->unit ?: 'pc' }}" data-variants='@json($variantPayload)' {{ $preselectProduct == $p->id ? 'selected' : '' }}>
+                                        {{ $p->name }} ({{ $p->barcode }}) - [Shop: {{ fmt_qty($p->shop_stock) }} | Godam: {{ fmt_qty($p->godown_stock) }}]
                                     </option>
                                     @endforeach
                                 </select>
+                                <div class="transfer-variant-wrap d-none mt-2">
+                                    <label class="form-label small fw-bold mb-1">Variant <span class="text-danger">*</span></label>
+                                    <select name="variant_id[]" class="form-select form-select-sm transfer-variant-select">
+                                        <option value="">Select Variant</option>
+                                    </select>
+                                </div>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-bold mb-1">Quantity <span class="text-danger">*</span></label>
@@ -103,6 +116,31 @@
         var opt = select.options[select.selectedIndex];
         var unit = (opt && opt.value) ? (opt.getAttribute('data-unit') || 'pc') : 'pc';
         row.querySelector('.transfer-unit-label').textContent = unit;
+
+        var variantWrap = row.querySelector('.transfer-variant-wrap');
+        var variantSel = row.querySelector('.transfer-variant-select');
+        if (variantWrap && variantSel) {
+            var variants = [];
+            try {
+                variants = opt && opt.value ? JSON.parse(opt.getAttribute('data-variants') || '[]') : [];
+            } catch (e) { variants = []; }
+
+            variantSel.innerHTML = '<option value="">Select Variant</option>';
+            if (variants.length > 0) {
+                variants.forEach(function (v) {
+                    var o = document.createElement('option');
+                    o.value = v.id;
+                    o.textContent = v.name + ' (Stock: ' + v.qty + ')';
+                    variantSel.appendChild(o);
+                });
+                variantWrap.classList.remove('d-none');
+                variantSel.required = true;
+            } else {
+                variantWrap.classList.add('d-none');
+                variantSel.required = false;
+                variantSel.value = '';
+            }
+        }
     }
 
     function updateRemoveButtons() {

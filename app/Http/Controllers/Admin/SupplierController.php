@@ -21,7 +21,7 @@ class SupplierController extends Controller
     }
     public function index()
     {
-        $suppliers = Supplier::withCount('purchases')->latest()->get();
+        $suppliers = Supplier::withCount('purchases')->whereNull('deleted_at')->latest()->get();
         return view('suppliers.index', compact('suppliers'));
     }
 
@@ -65,13 +65,12 @@ class SupplierController extends Controller
 
     public function update(Request $request, Supplier $supplier)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string',
-            'balance' => 'nullable|numeric|min:0',
         ]);
-        $supplier->update($request->all());
+        $supplier->update($validated);
         return redirect()->route('admin.suppliers.index')->with('success', 'Supplier updated successfully.');
     }
 
@@ -83,18 +82,38 @@ class SupplierController extends Controller
         $hasBalance = abs((float)$supplier->balance) > 0.001;
 
         if ($hasPurchases || $hasPayments || $hasFinance || $hasBalance) {
-            $reasons = [];
-            if ($hasPurchases) $reasons[] = 'Purchases bills mojood hain';
-            if ($hasPayments) $reasons[] = 'Payment records hain';
-            if ($hasFinance) $reasons[] = 'Finance transactions mojood hain';
-            if ($hasBalance) $reasons[] = 'Payable balance mojood hai (Rs. ' . number_format($supplier->balance, 2) . ')';
+            // Deactivate instead of delete when there is ledger / balance
+            $supplier->update(['is_active' => false]);
 
             return redirect()->route('admin.suppliers.index')
-                ->with('error', "Supplier / Vendor '{$supplier->name}' delete nahi ho sakta kyunke iska ledger / record connect hai: " . implode(', ', $reasons) . ".");
+                ->with('info', "Supplier / Vendor '{$supplier->name}' delete nahi kiya gaya kyunke iska ledger / record connect hai. Isay unactive (deactivate) kar diya gaya hai.");
         }
 
         $supplier->delete();
-        return redirect()->route('admin.suppliers.index')->with('success', "Supplier '{$supplier->name}' kamiyabi se delete ho gaya.");
+
+        return redirect()->route('admin.suppliers.index')
+            ->with('success', "Supplier '{$supplier->name}' kamiyabi se delete ho gaya (soft delete).");
+    }
+
+    /**
+     * Display soft-deleted suppliers.
+     */
+    public function deleted()
+    {
+        $suppliers = Supplier::withCount('purchases')->onlyTrashed()->get();
+        return view('suppliers.deleted', compact('suppliers'));
+    }
+
+    /**
+     * Restore a soft-deleted supplier.
+     */
+    public function restore(Supplier $supplier)
+    {
+        $supplier->restore();
+        $supplier->update(['is_active' => true]);
+
+        return redirect()->route('admin.suppliers.deleted')
+            ->with('success', "Supplier '{$supplier->name}' restore kar diya gaya.");
     }
 
     public function addPayment(Request $request, Supplier $supplier)

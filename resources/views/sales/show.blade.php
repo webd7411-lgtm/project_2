@@ -61,11 +61,11 @@
                                 <small class="badge bg-primary bg-opacity-10 text-primary border ms-1">{{ $item->variant->name }}</small>
                             @endif
                             @if(!empty($item->unit) && !empty($item->base_quantity) && $item->base_quantity != $item->unit_quantity)
-                                <small class="text-muted d-block">Deducted: {{ $item->base_quantity + 0 }} {{ $item->product->unit ?? 'pc' }}</small>
+                                <small class="text-muted d-block">Deducted: {{ fmt_qty($item->base_quantity) }} {{ $item->product->unit ?? 'pc' }}</small>
                             @endif
                         </td>
                         <td>{{ number_format($item->price, 2) }}</td>
-                        <td>{{ ($item->unit_quantity ?? $item->quantity) + 0 }} {{ $item->unit ?? ($item->product->unit ?? 'pc') }}</td>
+                        <td>{{ fmt_qty($item->unit_quantity ?? $item->quantity) }} {{ $item->unit ?? ($item->product->unit ?? 'pc') }}</td>
                         <td>{{ number_format($item->discount, 2) }}</td>
                         <td>{{ number_format($item->total, 2) }}</td>
                     </tr>

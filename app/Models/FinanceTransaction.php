@@ -17,6 +17,8 @@ class FinanceTransaction extends Model
         'to_account_id',
         'customer_id',
         'supplier_id',
+        'sale_id',
+        'purchase_id',
         'amount',
         'payment_method',
         'payment_date',

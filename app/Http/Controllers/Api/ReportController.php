@@ -48,25 +48,29 @@ class ReportController extends Controller
         $from = $request->input('from', Carbon::today()->startOfMonth()->toDateString());
         $to   = $request->input('to', Carbon::today()->toDateString());
 
-        $salesData = DB::table('sale_items')
+        $saleRows = DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sale_items.product_id', '=', 'products.id')
             ->where('sales.is_held', false)
             ->whereBetween('sales.sale_date', [$from, $to])
-            ->select(
-                DB::raw('SUM(sale_items.total) as revenue'),
-                DB::raw('SUM(sale_items.quantity * products.purchase_price) as cogs')
-            )
-            ->first();
+            ->select('sale_items.total', 'sale_items.quantity', 'sale_items.variant_id', 'sale_items.product_id')
+            ->get();
+
+        $revenue = 0.0;
+        $cogs = 0.0;
+        foreach ($saleRows as $row) {
+            $revenue += (float) $row->total;
+            $unitCost = Product::lastPurchaseCostFor((int) $row->product_id, $row->variant_id ? (int) $row->variant_id : null);
+            $cogs += ((float) $row->quantity) * $unitCost;
+        }
 
         $expenses    = Expense::whereBetween('expense_date', [$from, $to])->sum('amount');
-        $grossProfit = ($salesData->revenue ?? 0) - ($salesData->cogs ?? 0);
+        $grossProfit = $revenue - $cogs;
         $netProfit   = $grossProfit - $expenses;
 
         return response()->json([
             'from' => $from, 'to' => $to,
-            'revenue' => $salesData->revenue ?? 0,
-            'cogs' => $salesData->cogs ?? 0,
+            'revenue' => $revenue,
+            'cogs' => $cogs,
             'gross_profit' => $grossProfit,
             'expenses' => $expenses,
             'net_profit' => $netProfit,
@@ -80,7 +84,7 @@ class ReportController extends Controller
             ->orderBy('name')->get();
         return response()->json([
             'products'          => $products,
-            'total_stock_value' => $products->sum(fn($p) => $p->quantity * $p->purchase_price),
+            'total_stock_value' => $products->sum(fn($p) => (float)$p->quantity * $p->lastPurchaseCostPerUnit()),
         ]);
     }
 

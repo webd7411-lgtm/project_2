@@ -8,8 +8,15 @@
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Premium Typography (CDN — zero build step) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- App Styles & Scripts -->
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-theme.css') }}?v={{ filemtime(public_path('css/acp-theme.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-motion.css') }}?v={{ filemtime(public_path('css/acp-motion.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/acp-responsive.css') }}?v={{ filemtime(public_path('css/acp-responsive.css')) }}">
     <script src="{{ asset('js/app.js') }}"></script>
 </head>
 <body>

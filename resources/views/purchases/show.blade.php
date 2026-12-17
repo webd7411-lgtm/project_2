@@ -45,10 +45,10 @@
             @endif
 
             <div class="row g-2 mb-4">
-                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Ordered Qty</div><div class="fw-bold">{{ $totals['ordered'] + 0 }}</div></div></div>
-                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Dispatched</div><div class="fw-bold text-primary">{{ $totals['dispatched'] + 0 }}</div></div></div>
-                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Received</div><div class="fw-bold text-success">{{ $totals['received'] + 0 }}</div></div></div>
-                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">In Transit / Pending</div><div class="fw-bold text-danger">{{ $totals['in_transit'] + 0 }} / {{ $totals['pending'] + 0 }}</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Ordered Qty</div><div class="fw-bold">{{ fmt_qty($totals['ordered']) }}</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Dispatched</div><div class="fw-bold text-primary">{{ fmt_qty($totals['dispatched']) }}</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Received</div><div class="fw-bold text-success">{{ fmt_qty($totals['received']) }}</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">In Transit / Pending</div><div class="fw-bold text-danger">{{ fmt_qty($totals['in_transit']) }} / {{ fmt_qty($totals['pending']) }}</div></div></div>
             </div>
 
             <div class="row mb-4">
@@ -95,14 +95,14 @@
                                     <small class="badge bg-primary bg-opacity-10 text-primary border ms-1">{{ $item->variant->name }}</small>
                                 @endif
                                 @if(!empty($item->unit) && !empty($item->base_quantity) && $item->base_quantity != $item->unit_quantity)
-                                    <small class="text-muted d-block">Entered: {{ $item->unit_quantity + 0 }} {{ $item->unit }} = {{ $item->base_quantity + 0 }} {{ $item->product->unit ?? 'pc' }}</small>
+                                    <small class="text-muted d-block">Entered: {{ fmt_qty($item->unit_quantity) }} {{ $item->unit }} = {{ fmt_qty($item->base_quantity) }} {{ $item->product->unit ?? 'pc' }}</small>
                                 @endif
                             </td>
-                            <td class="text-center">{{ $item->quantity + 0 }} <small class="text-muted">{{ $item->product->unit ?? 'pc' }}</small></td>
-                            <td class="text-center text-success fw-semibold">{{ $item->received_quantity + 0 }}</td>
-                            <td class="text-center text-danger fw-semibold">{{ $item->pending_quantity + 0 }}</td>
-                            <td class="text-center text-warning">{{ $item->damaged_quantity + 0 }}</td>
-                            <td class="text-center text-danger">{{ $item->short_quantity + 0 }}</td>
+                            <td class="text-center">{{ fmt_qty($item->quantity) }} <small class="text-muted">{{ $item->product->unit ?? 'pc' }}</small></td>
+                            <td class="text-center text-success fw-semibold">{{ fmt_qty($item->received_quantity) }}</td>
+                            <td class="text-center text-danger fw-semibold">{{ fmt_qty($item->pending_quantity) }}</td>
+                            <td class="text-center text-warning">{{ fmt_qty($item->damaged_quantity) }}</td>
+                            <td class="text-center text-danger">{{ fmt_qty($item->short_quantity) }}</td>
                             <td class="text-end">{{ number_format($item->cost_price, 2) }}</td>
                             <td class="text-end">{{ number_format(($item->unit_quantity ?? $item->quantity) * $item->cost_price, 2) }}</td>
                         </tr>
@@ -156,8 +156,8 @@
                                     <tr>
                                         <td class="ps-3"><a href="{{ route('admin.grn.show', $receipt) }}" class="font-monospace">{{ $receipt->grn_number }}</a></td>
                                         <td class="small">{{ $receipt->receipt_date ? $receipt->receipt_date->format('d M Y') : '-' }}</td>
-                                        <td class="text-end text-success">{{ $receipt->total_received + 0 }}</td>
-                                        <td class="text-end pe-3 small text-warning">{{ $receipt->total_damaged + 0 }} / <span class="text-danger">{{ $receipt->total_short + 0 }}</span></td>
+                                        <td class="text-end text-success">{{ fmt_qty($receipt->total_received) }}</td>
+                                        <td class="text-end pe-3 small text-warning">{{ fmt_qty($receipt->total_damaged) }} / <span class="text-danger">{{ fmt_qty($receipt->total_short) }}</span></td>
                                     </tr>
                                     @empty
                                     <tr><td colspan="4" class="text-center text-muted py-3">Abhi koi goods receive nahi hui.</td></tr>

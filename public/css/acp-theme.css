@@ -1,0 +1,1274 @@
+/* ==========================================================================
+   ALI CUT PEACE — "MIDNIGHT & GOLD" DESIGN SYSTEM
+   --------------------------------------------------------------------------
+   Phase 1: Global design tokens + component styling.
+   Zero build step. Load AFTER app.css and responsive-premium.css.
+   Every colour, radius and shadow lives here — change once, update app-wide.
+   ========================================================================== */
+
+/* ==========================================================================
+   1. DESIGN TOKENS
+   ========================================================================== */
+:root {
+    color-scheme: light;
+
+    /* Brand — Deep Navy */
+    --acp-navy-950: #050a13;
+    --acp-navy-900: #0a1322;
+    --acp-navy-850: #0e1a2e;
+    --acp-navy-800: #13223b;
+    --acp-navy-700: #1b3050;
+    --acp-navy-600: #27446e;
+
+    /* Brand — Gold */
+    --acp-gold-50: #fdf9ee;
+    --acp-gold-100: #faf1d6;
+    --acp-gold-200: #f4e4ae;
+    --acp-gold-300: #ecd27f;
+    --acp-gold-400: #e0bd57;
+    --acp-gold-500: #d4af37;
+    --acp-gold-600: #b8912a;
+    --acp-gold-700: #94701f;
+
+    /* Neutrals (warm paper) */
+    --acp-ink: #0b1526;
+    --acp-ink-soft: #334155;
+    --acp-muted: #64748b;
+    --acp-line: #e8e3d7;
+    --acp-line-strong: #d9d2c0;
+    --acp-paper: #ffffff;
+    --acp-paper-soft: #faf8f2;
+    --acp-bg: #f4f1ea;
+
+    /* Semantic */
+    --acp-success: #0f9d6e;
+    --acp-success-soft: rgba(15, 157, 110, 0.12);
+    --acp-danger: #dc3d43;
+    --acp-danger-soft: rgba(220, 61, 67, 0.12);
+    --acp-warning: #d4af37;
+    --acp-warning-soft: rgba(212, 175, 55, 0.18);
+    --acp-info: #0e7fa8;
+    --acp-info-soft: rgba(14, 127, 168, 0.12);
+
+    /* Radii */
+    --acp-radius-sm: 8px;
+    --acp-radius: 12px;
+    --acp-radius-lg: 16px;
+    --acp-radius-xl: 22px;
+
+    /* Shadows */
+    --acp-shadow-xs: 0 1px 2px rgba(11, 21, 38, 0.05);
+    --acp-shadow-sm: 0 2px 8px -2px rgba(11, 21, 38, 0.08);
+    --acp-shadow-md: 0 10px 28px -10px rgba(11, 21, 38, 0.16), 0 2px 6px -2px rgba(11, 21, 38, 0.06);
+    --acp-shadow-lg: 0 24px 55px -18px rgba(11, 21, 38, 0.28);
+    --acp-ring: 0 0 0 3px rgba(212, 175, 55, 0.28);
+
+    /* Typography */
+    --acp-font: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --acp-display: 'Outfit', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+
+    /* Bridge into the existing premium layer (loaded before this file) */
+    --acp-primary: var(--acp-gold-500);
+    --acp-primary-dark: var(--acp-gold-600);
+    --acp-accent: var(--acp-navy-700);
+    --acp-surface: var(--acp-paper);
+    --acp-border: var(--acp-line);
+
+    /* Bridge into legacy app.css variables */
+    --primary: var(--acp-gold-500);
+    --primary-dark: var(--acp-gold-600);
+    --primary-light: var(--acp-gold-300);
+    --secondary: var(--acp-gold-500);
+    --accent: var(--acp-success);
+    --bg-dark: var(--acp-navy-950);
+    --sidebar-bg: var(--acp-navy-850);
+    --sidebar-hover: var(--acp-navy-700);
+    --card-bg: var(--acp-paper);
+    --body-bg: var(--acp-bg);
+    --text-primary: var(--acp-ink);
+    --text-muted: var(--acp-muted);
+    --radius-sm: var(--acp-radius-sm);
+    --radius-md: var(--acp-radius);
+    --radius-lg: var(--acp-radius-lg);
+    --radius-xl: var(--acp-radius-xl);
+}
+
+/* ==========================================================================
+   2. BASE & TYPOGRAPHY
+   ========================================================================== */
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: var(--acp-font) !important;
+    color: var(--acp-ink);
+    background-color: var(--acp-bg) !important;
+    background-image:
+        radial-gradient(1100px 560px at 0% 0%, rgba(212, 175, 55, 0.10) 0%, transparent 55%),
+        radial-gradient(900px 520px at 100% 0%, rgba(19, 34, 59, 0.07) 0%, transparent 52%),
+        radial-gradient(1000px 620px at 50% 100%, rgba(212, 175, 55, 0.06) 0%, transparent 60%) !important;
+    background-attachment: fixed;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+    font-family: var(--acp-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--acp-ink);
+}
+
+h1, .h1 { font-weight: 800; }
+h2, .h2 { font-weight: 800; }
+
+a {
+    color: var(--acp-navy-700);
+    text-decoration-color: rgba(212, 175, 55, 0.45);
+    transition: color 0.16s ease;
+}
+
+a:hover {
+    color: var(--acp-gold-700);
+}
+
+small, .small {
+    letter-spacing: 0;
+}
+
+strong, b {
+    font-weight: 700;
+}
+
+code {
+    color: var(--acp-navy-700);
+    background: var(--acp-gold-50);
+    border: 1px solid var(--acp-gold-200);
+    border-radius: 6px;
+    padding: 0.08em 0.35em;
+    font-size: 0.86em;
+}
+
+::selection {
+    background: rgba(212, 175, 55, 0.28);
+    color: var(--acp-ink);
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cfc7b3; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--acp-gold-500); }
+
+/* ==========================================================================
+   3. TOP NAVBAR — Midnight with gold accents
+   ========================================================================== */
+.top-navbar {
+    background: linear-gradient(120deg, var(--acp-navy-950) 0%, var(--acp-navy-850) 55%, var(--acp-navy-900) 100%) !important;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.22) !important;
+    box-shadow: 0 14px 34px -22px rgba(5, 10, 19, 0.95) !important;
+}
+
+.top-navbar .navbar-brand {
+    color: #ffffff !important;
+}
+
+.brand-title {
+    font-family: var(--acp-display);
+    color: #ffffff;
+    letter-spacing: -0.02em;
+}
+
+.brand-icon-box {
+    background: linear-gradient(135deg, var(--acp-gold-300) 0%, var(--acp-gold-500) 50%, var(--acp-gold-600) 100%) !important;
+    color: var(--acp-navy-950) !important;
+    box-shadow: 0 6px 16px -6px rgba(184, 145, 42, 0.75) !important;
+}
+
+.top-navbar .nav-link {
+    color: rgba(255, 255, 255, 0.72) !important;
+    font-weight: 500;
+    border: 1px solid transparent;
+}
+
+.top-navbar .nav-link:hover,
+.top-navbar .nav-link:focus {
+    color: #ffffff !important;
+    background: rgba(212, 175, 55, 0.12) !important;
+}
+
+.top-navbar .nav-link.active,
+.top-navbar .nav-item.dropdown .nav-link.active {
+    color: var(--acp-gold-200) !important;
+    background: rgba(212, 175, 55, 0.14) !important;
+    border-color: rgba(212, 175, 55, 0.34) !important;
+    box-shadow: inset 0 -2px 0 0 var(--acp-gold-500) !important;
+}
+
+.top-navbar .nav-link i {
+    color: rgba(212, 175, 55, 0.85);
+}
+
+.top-navbar .nav-link.active i {
+    color: var(--acp-gold-300);
+}
+
+/* Navbar dropdown menus */
+.top-navbar .dropdown-menu {
+    background: var(--acp-navy-900) !important;
+    border: 1px solid rgba(212, 175, 55, 0.20) !important;
+    border-radius: var(--acp-radius) !important;
+    box-shadow: var(--acp-shadow-lg) !important;
+    padding: 0.4rem;
+    margin-top: 0.55rem;
+}
+
+.top-navbar .dropdown-item {
+    color: rgba(255, 255, 255, 0.78) !important;
+    border-radius: 8px;
+    padding: 0.48rem 0.65rem;
+    font-size: 0.86rem;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.top-navbar .dropdown-item:hover,
+.top-navbar .dropdown-item:focus {
+    background: rgba(212, 175, 55, 0.14) !important;
+    color: #ffffff !important;
+}
+
+.top-navbar .dropdown-item.active {
+    background: linear-gradient(135deg, var(--acp-gold-400), var(--acp-gold-600)) !important;
+    color: var(--acp-navy-950) !important;
+    font-weight: 700;
+}
+
+.top-navbar .dropdown-divider {
+    border-color: rgba(212, 175, 55, 0.16) !important;
+}
+
+.top-navbar .user-dropdown-btn {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(212, 175, 55, 0.30) !important;
+    color: #ffffff !important;
+    transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.top-navbar .user-dropdown-btn:hover,
+.top-navbar .user-dropdown-btn:focus {
+    background: rgba(212, 175, 55, 0.12) !important;
+    border-color: rgba(212, 175, 55, 0.50) !important;
+}
+
+.user-avatar-circle {
+    background: linear-gradient(135deg, var(--acp-gold-300) 0%, var(--acp-gold-600) 100%) !important;
+    color: var(--acp-navy-950) !important;
+    font-weight: 800;
+}
+
+/* ==========================================================================
+   4. MOBILE SIDEBAR — Midnight drawer with gold rail
+   ========================================================================== */
+#sidebar {
+    background: linear-gradient(195deg, var(--acp-navy-850) 0%, var(--acp-navy-950) 100%) !important;
+    border-right: 1px solid rgba(212, 175, 55, 0.18) !important;
+}
+
+#sidebar .sidebar-header {
+    background: rgba(212, 175, 55, 0.05) !important;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.14) !important;
+}
+
+#sidebar .sidebar-header h3 {
+    font-family: var(--acp-display);
+    letter-spacing: -0.02em;
+}
+
+#sidebar ul li a:hover {
+    background: rgba(212, 175, 55, 0.10) !important;
+    border-left-color: var(--acp-gold-400) !important;
+    color: #ffffff !important;
+}
+
+#sidebar ul li.active > a {
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.20) 0%, rgba(212, 175, 55, 0.03) 100%) !important;
+    border-left-color: var(--acp-gold-500) !important;
+    color: var(--acp-gold-200) !important;
+}
+
+#sidebar ul ul {
+    background: rgba(0, 0, 0, 0.22) !important;
+}
+
+#sidebar ul ul li.active > a {
+    background: rgba(212, 175, 55, 0.12) !important;
+    color: var(--acp-gold-300) !important;
+}
+
+#sidebar .sidebar-divider {
+    background: rgba(212, 175, 55, 0.12) !important;
+}
+
+.sidebar-backdrop {
+    background: rgba(5, 10, 19, 0.68) !important;
+    backdrop-filter: blur(3px);
+}
+
+/* ==========================================================================
+   5. PAGE HERO (auto-enhanced headers)
+   ========================================================================== */
+.acp-page-hero {
+    background: linear-gradient(135deg, #ffffff 0%, var(--acp-paper-soft) 100%) !important;
+    border: 1px solid var(--acp-line) !important;
+    border-left: 4px solid var(--acp-gold-500) !important;
+    border-radius: var(--acp-radius-lg) !important;
+    box-shadow: var(--acp-shadow-md) !important;
+}
+
+.acp-page-hero::after {
+    background: radial-gradient(circle, rgba(212, 175, 55, 0.16) 0%, transparent 70%) !important;
+}
+
+.acp-hero-icon {
+    background: linear-gradient(135deg, var(--acp-navy-850) 0%, var(--acp-navy-700) 100%) !important;
+    color: var(--acp-gold-400) !important;
+    box-shadow: 0 8px 18px -8px rgba(11, 21, 38, 0.55) !important;
+}
+
+.acp-hero-heading {
+    font-family: var(--acp-display);
+    color: var(--acp-ink) !important;
+}
+
+.acp-hero-subtitle {
+    color: var(--acp-muted) !important;
+}
+
+/* ==========================================================================
+   6. CARDS
+   ========================================================================== */
+.card {
+    background-color: var(--acp-paper);
+    border: 1px solid var(--acp-line) !important;
+    border-radius: var(--acp-radius-lg) !important;
+    box-shadow: var(--acp-shadow-sm) !important;
+}
+
+.card-header {
+    background: linear-gradient(180deg, #ffffff 0%, var(--acp-paper-soft) 100%);
+    border-bottom: 1px solid var(--acp-line) !important;
+    color: var(--acp-ink);
+    font-family: var(--acp-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.card-footer {
+    background-color: var(--acp-paper-soft);
+    border-top: 1px solid var(--acp-line) !important;
+}
+
+.card-header.bg-primary,
+.card-header.bg-dark,
+.card-header.bg-success,
+.card-header.bg-danger,
+.card-header.bg-warning,
+.card-header.bg-info {
+    background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.08) 100%) !important;
+}
+
+/* ==========================================================================
+   7. BUTTONS
+   ========================================================================== */
+.btn {
+    border-radius: 9px;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--acp-gold-300) 0%, var(--acp-gold-500) 48%, var(--acp-gold-600) 100%) !important;
+    border-color: var(--acp-gold-600) !important;
+    color: var(--acp-navy-950) !important;
+    box-shadow: 0 8px 18px -9px rgba(184, 145, 42, 0.75) !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background: linear-gradient(135deg, var(--acp-gold-400) 0%, var(--acp-gold-600) 100%) !important;
+    border-color: var(--acp-gold-700) !important;
+    color: var(--acp-navy-950) !important;
+    box-shadow: 0 12px 24px -10px rgba(184, 145, 42, 0.85) !important;
+}
+
+.btn-secondary {
+    background: linear-gradient(135deg, var(--acp-navy-700) 0%, var(--acp-navy-850) 100%) !important;
+    border-color: var(--acp-navy-850) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 18px -10px rgba(11, 21, 38, 0.55) !important;
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus,
+.btn-secondary:active {
+    background: linear-gradient(135deg, var(--acp-navy-600) 0%, var(--acp-navy-800) 100%) !important;
+    border-color: var(--acp-navy-800) !important;
+    color: #ffffff !important;
+}
+
+.btn-dark {
+    background: linear-gradient(135deg, var(--acp-navy-800) 0%, var(--acp-navy-950) 100%) !important;
+    border-color: var(--acp-navy-950) !important;
+    color: #ffffff !important;
+}
+
+.btn-dark:hover,
+.btn-dark:focus,
+.btn-dark:active {
+    background: linear-gradient(135deg, var(--acp-navy-700) 0%, var(--acp-navy-900) 100%) !important;
+    border-color: var(--acp-navy-900) !important;
+}
+
+.btn-warning {
+    background: linear-gradient(135deg, #efca63 0%, var(--acp-gold-500) 100%) !important;
+    border-color: var(--acp-gold-600) !important;
+    color: var(--acp-navy-950) !important;
+    box-shadow: 0 6px 14px -8px rgba(184, 145, 42, 0.6) !important;
+}
+
+.btn-warning:hover,
+.btn-warning:focus,
+.btn-warning:active {
+    background: linear-gradient(135deg, var(--acp-gold-400) 0%, var(--acp-gold-600) 100%) !important;
+    border-color: var(--acp-gold-700) !important;
+    color: var(--acp-navy-950) !important;
+}
+
+.btn-success {
+    background: linear-gradient(135deg, #19b07d 0%, #0b7f58 100%) !important;
+    border-color: #0b7f58 !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px -8px rgba(11, 127, 88, 0.6) !important;
+}
+
+.btn-success:hover,
+.btn-success:focus,
+.btn-success:active {
+    background: linear-gradient(135deg, #14a273 0%, #076748 100%) !important;
+    border-color: #076748 !important;
+}
+
+.btn-danger {
+    background: linear-gradient(135deg, #e8575c 0%, #c02e34 100%) !important;
+    border-color: #c02e34 !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px -8px rgba(192, 46, 52, 0.55) !important;
+}
+
+.btn-danger:hover,
+.btn-danger:focus,
+.btn-danger:active {
+    background: linear-gradient(135deg, #dc464c 0%, #a3262b 100%) !important;
+    border-color: #a3262b !important;
+}
+
+.btn-info {
+    background: linear-gradient(135deg, #34a7c9 0%, #0e6f92 100%) !important;
+    border-color: #0e6f92 !important;
+    color: #ffffff !important;
+}
+
+.btn-info:hover,
+.btn-info:focus,
+.btn-info:active {
+    background: linear-gradient(135deg, #2b97b8 0%, #0a5d7b 100%) !important;
+    border-color: #0a5d7b !important;
+}
+
+.btn-light {
+    background: #ffffff !important;
+    border-color: var(--acp-line-strong) !important;
+    color: var(--acp-ink-soft) !important;
+}
+
+.btn-light:hover,
+.btn-light:focus {
+    background: var(--acp-paper-soft) !important;
+    border-color: var(--acp-gold-400) !important;
+    color: var(--acp-ink) !important;
+}
+
+.btn-outline-primary {
+    color: var(--acp-navy-800) !important;
+    border-color: var(--acp-navy-700) !important;
+    background: transparent !important;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+    background: var(--acp-navy-850) !important;
+    border-color: var(--acp-navy-850) !important;
+    color: #ffffff !important;
+}
+
+.btn-outline-secondary {
+    color: var(--acp-ink-soft) !important;
+    border-color: var(--acp-line-strong) !important;
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus {
+    background: var(--acp-paper-soft) !important;
+    border-color: var(--acp-gold-400) !important;
+    color: var(--acp-ink) !important;
+}
+
+.btn-outline-warning {
+    color: var(--acp-gold-700) !important;
+    border-color: var(--acp-gold-500) !important;
+}
+
+.btn-outline-warning:hover,
+.btn-outline-warning:focus {
+    background: var(--acp-gold-500) !important;
+    color: var(--acp-navy-950) !important;
+}
+
+.btn-link {
+    color: var(--acp-navy-700) !important;
+    text-decoration: none;
+}
+
+.btn-link:hover {
+    color: var(--acp-gold-700) !important;
+}
+
+.btn-sm {
+    border-radius: 7px;
+}
+
+.btn-lg {
+    border-radius: 11px;
+}
+
+/* ==========================================================================
+   8. FORMS
+   ========================================================================== */
+.form-label {
+    color: var(--acp-ink-soft) !important;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+}
+
+.form-control,
+.form-select {
+    background-color: #ffffff;
+    border: 1px solid var(--acp-line-strong) !important;
+    border-radius: 9px !important;
+    color: var(--acp-ink) !important;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--acp-gold-500) !important;
+    box-shadow: var(--acp-ring) !important;
+    background-color: #ffffff;
+}
+
+.form-control::placeholder {
+    color: #9aa3b2;
+    opacity: 1;
+}
+
+.form-control:disabled,
+.form-control[readonly],
+.form-select:disabled {
+    background-color: var(--acp-paper-soft) !important;
+    color: var(--acp-muted) !important;
+    opacity: 1;
+}
+
+.form-control-sm,
+.form-select-sm {
+    border-radius: 7px !important;
+}
+
+textarea.form-control {
+    min-height: 90px;
+}
+
+.input-group-text {
+    background: var(--acp-paper-soft) !important;
+    border-color: var(--acp-line-strong) !important;
+    color: var(--acp-ink-soft) !important;
+    border-radius: 9px;
+}
+
+.input-group > .form-control,
+.input-group > .form-select,
+.input-group > .input-group-text {
+    border-radius: 9px;
+}
+
+.form-check-input {
+    border-color: var(--acp-line-strong);
+    cursor: pointer;
+}
+
+.form-check-input:checked {
+    background-color: var(--acp-gold-500) !important;
+    border-color: var(--acp-gold-600) !important;
+}
+
+.form-check-input:focus {
+    border-color: var(--acp-gold-500) !important;
+    box-shadow: var(--acp-ring) !important;
+}
+
+.form-check-label {
+    color: var(--acp-ink-soft);
+}
+
+.form-text,
+.form-text.text-muted {
+    color: var(--acp-muted) !important;
+}
+
+.form-control.is-invalid,
+.was-validated .form-control:invalid,
+.form-select.is-invalid,
+.was-validated .form-select:invalid {
+    border-color: var(--acp-danger) !important;
+}
+
+.form-control.is-invalid:focus,
+.was-validated .form-control:invalid:focus {
+    box-shadow: 0 0 0 3px rgba(220, 61, 67, 0.18) !important;
+}
+
+.invalid-feedback,
+.text-danger {
+    color: var(--acp-danger) !important;
+}
+
+/* ==========================================================================
+   9. TABLES
+   ========================================================================== */
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-hover-bg: rgba(212, 175, 55, 0.07);
+    --bs-table-color: var(--acp-ink-soft);
+    color: var(--acp-ink-soft);
+    margin-bottom: 0;
+}
+
+.table > thead > tr > th {
+    background: linear-gradient(180deg, #fbf9f3 0%, #f3efe4 100%) !important;
+    color: #5b6472 !important;
+    border-bottom: 2px solid var(--acp-gold-300) !important;
+    font-family: var(--acp-font);
+    font-size: 0.70rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.table > tbody > tr > td {
+    border-color: #f0ece2 !important;
+    color: var(--acp-ink-soft);
+    vertical-align: middle;
+}
+
+.table > tbody > tr > th {
+    border-color: #f0ece2 !important;
+}
+
+.table-hover > tbody > tr:hover > * {
+    --bs-table-accent-bg: transparent;
+    background-color: rgba(212, 175, 55, 0.06) !important;
+}
+
+.table > tfoot > tr > td,
+.table > tfoot > tr > th {
+    border-color: #ece6d8 !important;
+    background: var(--acp-paper-soft) !important;
+    font-weight: 700;
+}
+
+.table > tbody > tr.table-danger > * {
+    background-color: rgba(220, 61, 67, 0.07) !important;
+}
+
+.table > tbody > tr.table-warning > * {
+    background-color: rgba(212, 175, 55, 0.10) !important;
+}
+
+.table > tbody > tr.table-success > * {
+    background-color: rgba(15, 157, 110, 0.08) !important;
+}
+
+.table-responsive {
+    border-radius: var(--acp-radius);
+}
+
+/* Card-style tables on mobile (responsive-premium.js adds the class) */
+@media screen and (max-width: 991.98px) {
+    table.responsive-card-table > tbody > tr {
+        background: #ffffff !important;
+        border-color: var(--acp-line) !important;
+        border-left: 3px solid var(--acp-gold-500) !important;
+        box-shadow: var(--acp-shadow-sm) !important;
+    }
+
+    table.responsive-card-table > tbody > tr > td {
+        border-bottom-color: #efeade !important;
+        color: var(--acp-ink-soft);
+    }
+
+    table.responsive-card-table > tbody > tr > td::before {
+        color: var(--acp-muted) !important;
+    }
+
+    table.responsive-card-table > tbody > tr > td.responsive-actions-cell {
+        background: var(--acp-paper-soft) !important;
+        border-top-color: var(--acp-line) !important;
+    }
+
+    table.responsive-card-table > tfoot > tr {
+        background: var(--acp-paper-soft) !important;
+        border-color: var(--acp-line) !important;
+    }
+
+    table.responsive-card-table > tbody > tr.table-danger {
+        background: #fdf3f3 !important;
+        border-left-color: var(--acp-danger) !important;
+    }
+
+    table.responsive-card-table > tbody > tr.table-warning {
+        background: #fdf8ea !important;
+        border-left-color: var(--acp-gold-500) !important;
+    }
+
+    table.responsive-card-table > tbody > tr.table-success {
+        background: #f1fbf7 !important;
+        border-left-color: var(--acp-success) !important;
+    }
+}
+
+/* ==========================================================================
+   10. BADGES — soft, premium tints
+   ========================================================================== */
+.badge {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    padding: 0.32em 0.68em;
+}
+
+.badge.bg-primary {
+    background: rgba(19, 34, 59, 0.10) !important;
+    color: #13223b !important;
+    border-color: rgba(19, 34, 59, 0.18) !important;
+}
+
+.badge.bg-secondary {
+    background: rgba(100, 116, 139, 0.12) !important;
+    color: #475569 !important;
+    border-color: rgba(100, 116, 139, 0.20) !important;
+}
+
+.badge.bg-success {
+    background: var(--acp-success-soft) !important;
+    color: #0b6b4d !important;
+    border-color: rgba(15, 157, 110, 0.24) !important;
+}
+
+.badge.bg-danger {
+    background: var(--acp-danger-soft) !important;
+    color: #a4272c !important;
+    border-color: rgba(220, 61, 67, 0.24) !important;
+}
+
+.badge.bg-warning {
+    background: var(--acp-warning-soft) !important;
+    color: #7a5c10 !important;
+    border-color: rgba(184, 145, 42, 0.32) !important;
+}
+
+.badge.bg-info {
+    background: var(--acp-info-soft) !important;
+    color: #075985 !important;
+    border-color: rgba(14, 127, 168, 0.24) !important;
+}
+
+.badge.bg-dark {
+    background: rgba(11, 21, 38, 0.10) !important;
+    color: #0b1526 !important;
+    border-color: rgba(11, 21, 38, 0.18) !important;
+}
+
+.badge.bg-light {
+    background: #ffffff !important;
+    color: var(--acp-ink-soft) !important;
+    border-color: var(--acp-line-strong) !important;
+}
+
+/* Override legacy high-specificity badge palettes from app.css
+   (it uses :not([class*="bg-opacity"]) and [class*="bg-opacity"] selectors) */
+.badge.bg-primary:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: rgba(19, 34, 59, 0.10) !important;
+    color: #13223b !important;
+    border: 1px solid rgba(19, 34, 59, 0.18) !important;
+}
+
+.badge.bg-secondary:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: rgba(100, 116, 139, 0.12) !important;
+    color: #475569 !important;
+    border: 1px solid rgba(100, 116, 139, 0.20) !important;
+}
+
+.badge.bg-success:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: var(--acp-success-soft) !important;
+    color: #0b6b4d !important;
+    border: 1px solid rgba(15, 157, 110, 0.24) !important;
+}
+
+.badge.bg-danger:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: var(--acp-danger-soft) !important;
+    color: #a4272c !important;
+    border: 1px solid rgba(220, 61, 67, 0.24) !important;
+}
+
+.badge.bg-warning:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: var(--acp-warning-soft) !important;
+    color: #7a5c10 !important;
+    border: 1px solid rgba(184, 145, 42, 0.32) !important;
+}
+
+.badge.bg-info:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: var(--acp-info-soft) !important;
+    color: #075985 !important;
+    border: 1px solid rgba(14, 127, 168, 0.24) !important;
+}
+
+.badge.bg-dark:not([class*="bg-opacity"]):not([class*="-subtle"]) {
+    background: rgba(11, 21, 38, 0.10) !important;
+    color: #0b1526 !important;
+    border: 1px solid rgba(11, 21, 38, 0.18) !important;
+}
+
+/* Recolour the legacy violet opacity badge to gold (hero chips, variants) */
+.badge.bg-primary-subtle,
+.badge.bg-primary[class*="bg-opacity"] {
+    background-color: var(--acp-gold-100) !important;
+    color: var(--acp-gold-700) !important;
+    border: 1px solid var(--acp-gold-200) !important;
+}
+
+/* ==========================================================================
+   11. ALERTS
+   ========================================================================== */
+.alert {
+    border: 1px solid transparent;
+    border-left: 4px solid transparent;
+    border-radius: var(--acp-radius) !important;
+    box-shadow: var(--acp-shadow-xs);
+    font-size: 0.9rem;
+}
+
+.alert-success {
+    background: #f0fbf6 !important;
+    color: #065f46 !important;
+    border-color: #bfeedd !important;
+    border-left-color: var(--acp-success) !important;
+}
+
+.alert-danger {
+    background: #fdf3f3 !important;
+    color: #8f2226 !important;
+    border-color: #f6d2d4 !important;
+    border-left-color: var(--acp-danger) !important;
+}
+
+.alert-warning {
+    background: #fdf8ea !important;
+    color: #74540c !important;
+    border-color: #f0e2b4 !important;
+    border-left-color: var(--acp-gold-500) !important;
+}
+
+.alert-info {
+    background: #f0f8fb !important;
+    color: #075985 !important;
+    border-color: #c9e7f0 !important;
+    border-left-color: var(--acp-info) !important;
+}
+
+.alert-primary {
+    background: #f2f4f8 !important;
+    color: var(--acp-navy-800) !important;
+    border-color: #dbe1ea !important;
+    border-left-color: var(--acp-navy-700) !important;
+}
+
+.alert-secondary,
+.alert-light {
+    background: var(--acp-paper-soft) !important;
+    color: var(--acp-ink-soft) !important;
+    border-color: var(--acp-line) !important;
+    border-left-color: var(--acp-line-strong) !important;
+}
+
+.alert-dark {
+    background: #eef1f6 !important;
+    color: var(--acp-navy-900) !important;
+    border-color: #d6dde8 !important;
+    border-left-color: var(--acp-navy-850) !important;
+}
+
+/* ==========================================================================
+   12. MODALS
+   ========================================================================== */
+.modal-content {
+    border: 1px solid var(--acp-line) !important;
+    border-radius: var(--acp-radius-lg) !important;
+    box-shadow: var(--acp-shadow-lg) !important;
+    overflow: hidden;
+}
+
+.modal-header {
+    background: linear-gradient(180deg, #ffffff 0%, var(--acp-paper-soft) 100%);
+    border-bottom: 1px solid var(--acp-line);
+}
+
+.modal-title {
+    font-family: var(--acp-display);
+    font-weight: 700;
+    color: var(--acp-ink);
+}
+
+.modal-footer {
+    background: var(--acp-paper-soft);
+    border-top: 1px solid var(--acp-line);
+}
+
+.modal-backdrop.show {
+    opacity: 0.55;
+}
+
+/* ==========================================================================
+   13. DROPDOWNS (light surfaces)
+   ========================================================================== */
+.dropdown-menu {
+    border: 1px solid var(--acp-line);
+    border-radius: var(--acp-radius);
+    box-shadow: var(--acp-shadow-md);
+    padding: 0.35rem;
+    background: #ffffff;
+}
+
+.dropdown-item {
+    border-radius: 8px;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.875rem;
+    color: var(--acp-ink-soft);
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus {
+    background: var(--acp-gold-50);
+    color: var(--acp-ink);
+}
+
+.dropdown-item.active,
+.dropdown-item:active {
+    background: var(--acp-navy-850) !important;
+    color: #ffffff !important;
+}
+
+.dropdown-divider {
+    border-color: var(--acp-line);
+}
+
+/* ==========================================================================
+   14. PAGINATION & DATATABLES
+   ========================================================================== */
+.pagination {
+    gap: 0.25rem;
+}
+
+.pagination .page-link,
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    border-radius: 8px !important;
+    border: 1px solid var(--acp-line) !important;
+    color: var(--acp-ink-soft) !important;
+    font-weight: 600;
+    font-size: 0.82rem;
+    background: #ffffff !important;
+    transition: all 0.15s ease;
+}
+
+.pagination .page-link:hover,
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    background: var(--acp-gold-50) !important;
+    border-color: var(--acp-gold-400) !important;
+    color: var(--acp-ink) !important;
+}
+
+.pagination .page-item.active .page-link,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current {
+    background: linear-gradient(135deg, var(--acp-gold-400) 0%, var(--acp-gold-600) 100%) !important;
+    border-color: var(--acp-gold-600) !important;
+    color: var(--acp-navy-950) !important;
+    box-shadow: 0 6px 14px -8px rgba(184, 145, 42, 0.7) !important;
+}
+
+.pagination .page-item.disabled .page-link {
+    color: #a8b0bd !important;
+    background: var(--acp-paper-soft) !important;
+}
+
+.dataTables_wrapper .dataTables_filter input,
+.dt-container .dt-search input {
+    border: 1px solid var(--acp-line-strong) !important;
+    border-radius: 9px !important;
+    padding: 6px 12px !important;
+    background: #ffffff !important;
+}
+
+.dataTables_wrapper .dataTables_filter input:focus,
+.dt-container .dt-search input:focus {
+    border-color: var(--acp-gold-500) !important;
+    box-shadow: var(--acp-ring) !important;
+    outline: none !important;
+}
+
+.dataTables_wrapper .dataTables_length select,
+.dt-container .dt-length select {
+    border: 1px solid var(--acp-line-strong) !important;
+    border-radius: 8px !important;
+    padding: 4px 8px !important;
+    background: #ffffff !important;
+}
+
+.dataTables_wrapper .dataTables_info,
+.dt-container .dt-info {
+    color: var(--acp-muted) !important;
+    font-size: 0.82rem;
+}
+
+/* ==========================================================================
+   15. NAV TABS & PILLS
+   ========================================================================== */
+.nav-tabs {
+    border-bottom: 1px solid var(--acp-line);
+}
+
+.nav-tabs .nav-link {
+    color: var(--acp-muted);
+    border: 1px solid transparent;
+    border-radius: 10px 10px 0 0;
+    font-weight: 600;
+    font-size: 0.88rem;
+}
+
+.nav-tabs .nav-link:hover {
+    color: var(--acp-ink);
+    border-color: transparent;
+    background: var(--acp-gold-50);
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--acp-ink);
+    background: #ffffff;
+    border-color: var(--acp-line) var(--acp-line) #ffffff;
+    box-shadow: inset 0 2px 0 0 var(--acp-gold-500);
+}
+
+.nav-pills .nav-link {
+    color: var(--acp-ink-soft);
+    border-radius: 9px;
+    font-weight: 600;
+}
+
+.nav-pills .nav-link:hover {
+    background: var(--acp-gold-50);
+    color: var(--acp-ink);
+}
+
+.nav-pills .nav-link.active {
+    background: linear-gradient(135deg, var(--acp-navy-800) 0%, var(--acp-navy-950) 100%);
+    color: #ffffff;
+    box-shadow: 0 8px 18px -10px rgba(11, 21, 38, 0.6);
+}
+
+/* ==========================================================================
+   16. LIST GROUP
+   ========================================================================== */
+.list-group-item {
+    background: transparent;
+    border-color: var(--acp-line);
+    color: var(--acp-ink-soft);
+}
+
+.list-group-item.active {
+    background: linear-gradient(135deg, var(--acp-navy-800) 0%, var(--acp-navy-950) 100%);
+    border-color: var(--acp-navy-950);
+    color: #ffffff;
+}
+
+.list-group-item-action:hover,
+.list-group-item-action:focus {
+    background: var(--acp-gold-50);
+    color: var(--acp-ink);
+}
+
+/* ==========================================================================
+   17. LOGIN PAGE
+   ========================================================================== */
+.login-page {
+    background:
+        radial-gradient(900px 520px at 12% 0%, rgba(212, 175, 55, 0.18) 0%, transparent 55%),
+        radial-gradient(760px 520px at 100% 100%, rgba(212, 175, 55, 0.10) 0%, transparent 55%),
+        linear-gradient(135deg, var(--acp-navy-950) 0%, var(--acp-navy-850) 50%, var(--acp-navy-900) 100%) !important;
+}
+
+.login-page::before {
+    background: radial-gradient(circle, rgba(212, 175, 55, 0.20) 0%, transparent 70%) !important;
+}
+
+.login-page::after {
+    background: radial-gradient(circle, rgba(212, 175, 55, 0.10) 0%, transparent 70%) !important;
+}
+
+.login-card {
+    background: rgba(255, 255, 255, 0.97) !important;
+    border: 1px solid rgba(212, 175, 55, 0.35) !important;
+    border-radius: var(--acp-radius-xl) !important;
+    box-shadow:
+        0 30px 80px -30px rgba(0, 0, 0, 0.70),
+        0 0 0 1px rgba(255, 255, 255, 0.04) !important;
+    position: relative;
+    overflow: hidden;
+}
+
+.login-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--acp-gold-600) 0%, var(--acp-gold-300) 50%, var(--acp-gold-600) 100%);
+}
+
+.login-card .login-header .brand-icon {
+    background: linear-gradient(135deg, var(--acp-navy-850) 0%, var(--acp-navy-700) 100%) !important;
+    color: var(--acp-gold-400) !important;
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    box-shadow: 0 12px 30px -10px rgba(11, 21, 38, 0.7) !important;
+}
+
+.login-card .login-header h3 {
+    font-family: var(--acp-display);
+    color: var(--acp-ink) !important;
+}
+
+.login-card .login-header p {
+    color: var(--acp-muted) !important;
+}
+
+.login-card .form-control {
+    border-radius: 10px !important;
+}
+
+.login-card .btn-primary {
+    padding: 12px;
+    border-radius: 10px !important;
+    font-size: 0.95rem;
+}
+
+/* ==========================================================================
+   18. UTILITIES
+   ========================================================================== */
+.acp-text-gold { color: var(--acp-gold-700) !important; }
+.acp-text-navy { color: var(--acp-navy-800) !important; }
+.acp-text-muted { color: var(--acp-muted) !important; }
+
+.acp-bg-navy {
+    background: linear-gradient(135deg, var(--acp-navy-800) 0%, var(--acp-navy-950) 100%) !important;
+    color: #ffffff !important;
+}
+
+.acp-bg-gold {
+    background: linear-gradient(135deg, var(--acp-gold-300) 0%, var(--acp-gold-600) 100%) !important;
+    color: var(--acp-navy-950) !important;
+}
+
+.acp-surface {
+    background: var(--acp-paper);
+    border: 1px solid var(--acp-line);
+    border-radius: var(--acp-radius-lg);
+    box-shadow: var(--acp-shadow-sm);
+}
+
+.acp-divider {
+    height: 1px;
+    background: var(--acp-line);
+    border: 0;
+    margin: 1rem 0;
+}
+
+.acp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: var(--acp-gold-50);
+    border: 1px solid var(--acp-gold-200);
+    color: var(--acp-gold-700);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   19. FOCUS & ACCESSIBILITY
+   ========================================================================== */
+:focus-visible {
+    outline: 2px solid var(--acp-gold-500);
+    outline-offset: 2px;
+}
+
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.page-link:focus-visible,
+.dropdown-item:focus-visible {
+    outline: none;
+    box-shadow: var(--acp-ring);
+}
+
+/* ==========================================================================
+   20. PRINT SAFETY
+   ========================================================================== */
+@media print {
+    body {
+        background: #ffffff !important;
+        background-image: none !important;
+    }
+
+    .top-navbar,
+    #sidebar,
+    #sidebarBackdrop {
+        display: none !important;
+    }
+}

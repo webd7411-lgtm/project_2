@@ -34,12 +34,12 @@
                         <tr><th>Fabric</th><td>{{ $product->fabric ?? '-' }}</td></tr>
                         <tr><th>Base Unit</th><td><span class="badge bg-secondary">{{ $product->unit ?? 'pc' }}</span></td></tr>
                         @if($product->isSet())
-                        <tr><th>Pieces per Set</th><td><strong>1 {{ $product->sub_unit ?: 'Set' }}</strong> = {{ $product->conversion_factor + 0 }} {{ $product->unit ?? 'pc' }}</td></tr>
+                        <tr><th>Pieces per Set</th><td><strong>1 {{ $product->sub_unit ?: 'Set' }}</strong> = {{ fmt_qty($product->conversion_factor) }} {{ $product->unit ?? 'pc' }}</td></tr>
                         @elseif($product->hasSubUnit())
-                        <tr><th>Packaging (Sub-Unit)</th><td><strong>1 {{ $product->sub_unit }}</strong> = {{ $product->conversion_factor + 0 }} {{ $product->unit ?? 'pc' }}</td></tr>
+                        <tr><th>Packaging (Sub-Unit)</th><td><strong>1 {{ $product->sub_unit }}</strong> = {{ fmt_qty($product->conversion_factor) }} {{ $product->unit ?? 'pc' }}</td></tr>
                         <tr><th>Sub-Unit Rate (Set/Carton)</th><td>Rs. {{ number_format($product->sub_unit_price, 2) }} <small class="text-muted">(Cost: Rs. {{ number_format($product->sub_unit_purchase_price, 2) }})</small></td></tr>
                         @endif
-                        <tr><th>Purchase Price</th><td>Rs. {{ number_format($product->purchase_price, 2) }} / {{ $product->unit ?? 'pc' }}</td></tr>
+                        <tr><th>Purchase Price</th><td>Rs. {{ number_format($product->lastPurchaseCostPerUnit(), 2) }} / {{ $product->unit ?? 'pc' }}</td></tr>
                         <tr><th>Selling Price</th><td>Rs. {{ number_format($product->selling_price, 2) }} / {{ $product->unit ?? 'pc' }}</td></tr>
                         <tr><th>Discount</th><td>Rs. {{ number_format($product->discount, 2) }}</td></tr>
                     </table>
@@ -49,9 +49,9 @@
                         <tr><th>Current Stock</th>
                             <td>
                                 @if($product->quantity <= $product->min_stock_alert)
-                                    <span class="badge bg-danger fs-6">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                                    <span class="badge bg-danger fs-6">{{ fmt_qty($product->quantity) }} {{ $product->unit ?? 'pc' }}</span>
                                 @else
-                                    <span class="badge bg-success fs-6">{{ $product->quantity + 0 }} {{ $product->unit ?? 'pc' }}</span>
+                                    <span class="badge bg-success fs-6">{{ fmt_qty($product->quantity) }} {{ $product->unit ?? 'pc' }}</span>
                                 @endif
                                 @if($product->isSet() && $product->conversion_factor > 1)
                                     <div class="mt-1 small text-muted"><strong>Sets + Loose:</strong> {{ $product->stockDisplay() }}</div>
@@ -60,8 +60,8 @@
                                 @endif
                             </td>
                         </tr>
-                        <tr><th>Min Stock Alert</th><td>{{ $product->min_stock_alert }}</td></tr>
-                        <tr><th>Stock Value</th><td>{{ number_format($product->quantity * $product->purchase_price, 2) }}</td></tr>
+                        <tr><th>Min Stock Alert</th><td>{{ fmt_qty($product->min_stock_alert) }}</td></tr>
+                        <tr><th>Stock Value</th><td>{{ number_format($product->quantity * $product->lastPurchaseCostPerUnit(), 2) }}</td></tr>
                         <tr><th>Description</th><td>{{ $product->description ?? '-' }}</td></tr>
                     </table>
                 </div>
@@ -76,11 +76,11 @@
                     <tr>
                         <td class="fw-semibold">{{ $variant->name }}</td>
                         <td>{{ $variant->sku ?: $variant->barcode ?: '-' }}</td>
-                        <td class="text-end">Rs. {{ number_format($variant->purchase_price, 2) }}</td>
+                        <td class="text-end">Rs. {{ number_format($variant->lastPurchaseCostPerUnit(), 2) }}</td>
                         <td class="text-end">Rs. {{ number_format($variant->selling_price, 2) }}</td>
                         <td class="text-end">
                             <span class="badge {{ $variant->quantity <= $variant->min_stock_alert ? 'bg-danger' : 'bg-success' }}">
-                                {{ $variant->quantity + 0 }} {{ $product->unit ?? 'pc' }}
+                                {{ fmt_qty($variant->quantity) }} {{ $product->unit ?? 'pc' }}
                             </span>
                         </td>
                     </tr>
@@ -97,7 +97,7 @@
                     @foreach($product->warehouseStock as $ws)
                     <tr>
                         <td>{{ $ws->warehouse->name ?? 'N/A' }}</td>
-                        <td>{{ $ws->quantity }}</td>
+                        <td>{{ fmt_qty($ws->quantity) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -115,13 +115,13 @@
                         <td><span class="badge bg-{{ in_array($adj->type, ['Sale','Sale Return','Purchase Return']) ? 'danger' : (in_array($adj->type, ['Purchase','Initial Stock']) ? 'success' : 'info') }}">{{ $adj->type }}</span></td>
                         <td>{{ $adj->variant->name ?? '-' }}</td>
                         <td>{{ $adj->reference_number ?? '-' }}</td>
-                        <td>{{ $adj->previous_stock !== null ? $adj->previous_stock + 0 : '-' }}</td>
+                        <td>{{ $adj->previous_stock !== null ? fmt_qty($adj->previous_stock) : '-' }}</td>
                         <td>
                             <span class="text-{{ $adj->quantity_change > 0 ? 'success' : 'danger' }}">
-                                {{ $adj->quantity_change > 0 ? '+' : '' }}{{ $adj->quantity_change + 0 }}
+                                {{ $adj->quantity_change > 0 ? '+' : '' }}{{ fmt_qty($adj->quantity_change) }}
                             </span>
                         </td>
-                        <td>{{ $adj->new_stock !== null ? $adj->new_stock + 0 : '-' }}</td>
+                        <td>{{ $adj->new_stock !== null ? fmt_qty($adj->new_stock) : '-' }}</td>
                         <td>{{ $adj->unit ?: ($product->unit ?? 'pc') }}</td>
                         <td>{{ $adj->warehouse->name ?? 'N/A' }}</td>
                         <td class="small">{{ $adj->reason ?? '-' }}</td>

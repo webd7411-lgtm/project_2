@@ -6,6 +6,9 @@ use App\Models\ProductReturn;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\Customer;
+use App\Models\Supplier;
 use App\Models\StockAdjustment;
 use App\Models\Account;
 use App\Models\FinanceTransaction;
@@ -31,7 +34,7 @@ class ReturnController extends Controller
     }
     public function salesReturn()
     {
-        $sales = Sale::with(['customer', 'items.product'])->latest()->get();
+        $sales = Sale::where('is_cancelled', false)->where('is_held', false)->with(['customer', 'items.product'])->latest()->get();
         $returns = ProductReturn::where('type', 'Sale')->with(['product', 'variant', 'account'])->latest()->get();
         $accounts = Account::where('is_active', true)->get();
         if ($accounts->isEmpty()) {
@@ -42,7 +45,7 @@ class ReturnController extends Controller
 
     public function purchaseReturn()
     {
-        $purchases = Purchase::with(['supplier', 'items.product'])->latest()->get();
+        $purchases = Purchase::where('is_cancelled', false)->with(['supplier', 'items.product'])->latest()->get();
         $returns = ProductReturn::where('type', 'Purchase')->with(['product', 'variant', 'account'])->latest()->get();
         $accounts = Account::where('is_active', true)->get();
         if ($accounts->isEmpty()) {
@@ -58,34 +61,85 @@ class ReturnController extends Controller
             'product_id'    => 'required|exists:products,id',
             'variant_id'    => 'nullable|exists:product_variants,id',
             'account_id'    => 'nullable|exists:accounts,id',
+            'settlement'    => 'nullable|in:auto,cash,due',
             'quantity'      => 'required|numeric|min:0.01',
             'refund_amount' => 'required|numeric|min:0',
+            'return_date'   => 'nullable|date',
             'reason'        => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($request) {
-            $refund = (float)$request->refund_amount;
-            $account = null;
-            if ($refund > 0) {
-                $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
+        $returnDate = $request->input('return_date') ?: now()->toDateString();
+
+        DB::transaction(function () use ($request, $returnDate) {
+            [$product, $variant, $qty] = $this->resolveReturnLine($request);
+            $sale = Sale::findOrFail($request->sale_id);
+
+            if ($sale->is_cancelled) {
+                throw new \RuntimeException('Cancelled / Voided sale par return process nahi ho sakta.');
             }
 
-            [$product, $variant, $qty] = $this->resolveReturnLine($request);
+            // Refund bill ki asal rate se nikalo, client ke diye amount par
+            // bharosa nahi (zyada refund se account/stock dono corrupt hote the).
+            $line = SaleItem::where('sale_id', $sale->id)
+                ->where('product_id', $product->id)
+                ->where('variant_id', $variant?->id)
+                ->orderBy('id')
+                ->first();
+            $lineUnitPrice = ($line && (float) $line->quantity > 0)
+                ? ((float) $line->total / (float) $line->quantity)
+                : (float) ($product->selling_price ?? 0);
+            $maxRefund = round($qty * $lineUnitPrice, 2);
+            $refund = $request->filled('refund_amount')
+                ? min((float) $request->refund_amount, $maxRefund)
+                : $maxRefund;
+
+            // Business rule: Never double-refund! Split cleanly between due adjustment and cash refund
+            // so total financial effect ALWAYS equals $refund (never $refund * 2).
+            $settlement = $request->input('settlement', 'auto');
+            $customer = $sale->customer_id ? Customer::find($sale->customer_id) : null;
+            $dueAdjust = 0.0;
+            $cashRefund = 0.0;
+
+            if ($refund > 0) {
+                if ($settlement === 'due') {
+                    if (!$customer) {
+                        throw new \RuntimeException('Udhaar (Ledger) adjustment ke liye sale par customer hona zaroori hai.');
+                    }
+                    $dueAdjust = $refund;
+                } elseif ($settlement === 'cash') {
+                    $cashRefund = $refund;
+                } else {
+                    // Auto: first offset unpaid due on this bill (up to customer's current due balance),
+                    // and refund only the remaining paid portion in cash.
+                    $billDue = max(0.0, round((float) $sale->total - (float) $sale->paid_amount, 2));
+                    if ($customer && $billDue > 0 && (float) $customer->balance > 0) {
+                        $dueAdjust = round(min($refund, $billDue, (float) $customer->balance), 2);
+                    }
+                    $cashRefund = round(max(0.0, $refund - $dueAdjust), 2);
+                }
+            }
+
+            $account = null;
+            if ($cashRefund > 0) {
+                $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
+            }
 
             ProductReturn::create([
                 'type'          => 'Sale',
                 'reference_id'  => $request->sale_id,
+                'customer_id'   => $sale->customer_id,
+                'warehouse_id'  => $sale->warehouse_id,
                 'product_id'    => $product->id,
                 'variant_id'    => $variant?->id,
                 'account_id'    => $account ? $account->id : null,
                 'quantity'      => $qty,
                 'refund_amount' => $refund,
-                'return_date'   => now()->toDateString(),
+                'return_date'   => $returnDate,
                 'reason'        => $request->reason,
             ]);
 
             $this->inventory->change($product, $qty, [
-                'warehouse_id' => Sale::find($request->sale_id)?->warehouse_id,
+                'warehouse_id' => $sale->warehouse_id,
                 'variant_id' => $variant?->id,
                 'type' => 'Sale Return',
                 'reference_number' => 'RET-SALE-' . $request->sale_id,
@@ -94,22 +148,27 @@ class ReturnController extends Controller
                 'reason' => 'Sales Return - ' . ($request->reason ?? ''),
             ]);
 
-            // Deduct refund money from account & record in finance
-            if ($refund > 0 && $account) {
-                $account->debit($refund);
+            // Adjust customer udhaar balance ONLY by $dueAdjust
+            if ($customer && $dueAdjust > 0) {
+                $customer->decrement('balance', $dueAdjust);
+            }
 
-                $sale = Sale::find($request->sale_id);
+            // Deduct cash refund from account ONLY by $cashRefund
+            if ($cashRefund > 0 && $account) {
+                $account->debit($cashRefund);
+
                 FinanceTransaction::create([
                     'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_out'),
                     'type'             => 'payment_out',
-                    'category'         => 'customer_payment',
+                    'category'         => 'customer_return',
                     'account_id'       => $account->id,
-                    'customer_id'      => $sale ? $sale->customer_id : null,
-                    'amount'           => $refund,
+                    'customer_id'      => $sale->customer_id,
+                    'sale_id'          => $sale->id,
+                    'amount'           => $cashRefund,
                     'payment_method'   => $account->name,
-                    'payment_date'     => now()->toDateString(),
+                    'payment_date'     => $returnDate,
                     'reference_number' => 'RET-SALE-' . $request->sale_id,
-                    'notes'            => 'Sales Return Refund for Invoice #' . ($sale ? $sale->invoice_number : $request->sale_id),
+                    'notes'            => 'Sales Return Refund for Invoice #' . $sale->invoice_number,
                     'user_id'          => Auth::id(),
                 ]);
             }
@@ -125,34 +184,81 @@ class ReturnController extends Controller
             'product_id'    => 'required|exists:products,id',
             'variant_id'    => 'nullable|exists:product_variants,id',
             'account_id'    => 'nullable|exists:accounts,id',
+            'settlement'    => 'nullable|in:auto,cash,due',
             'quantity'      => 'required|numeric|min:0.01',
             'refund_amount' => 'required|numeric|min:0',
+            'return_date'   => 'nullable|date',
             'reason'        => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($request) {
-            $refund = (float)$request->refund_amount;
-            $account = null;
-            if ($refund > 0) {
-                $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
+        $returnDate = $request->input('return_date') ?: now()->toDateString();
+
+        DB::transaction(function () use ($request, $returnDate) {
+            [$product, $variant, $qty] = $this->resolveReturnLine($request);
+            $purchase = Purchase::findOrFail($request->purchase_id);
+
+            if ($purchase->is_cancelled) {
+                throw new \RuntimeException('Cancelled / Voided purchase par return process nahi ho sakta.');
             }
 
-            [$product, $variant, $qty] = $this->resolveReturnLine($request);
+            // Refund bill ki cost se nikalo; client amount cap ho.
+            $line = PurchaseItem::where('purchase_id', $purchase->id)
+                ->where('product_id', $product->id)
+                ->where('variant_id', $variant?->id)
+                ->orderBy('id')
+                ->first();
+            $lineUnitCost = ($line && (float) $line->quantity > 0)
+                ? (((float) $line->cost_price * (float) ($line->unit_quantity ?: $line->quantity)) / (float) $line->quantity)
+                : (float) ($product->purchase_price ?? 0);
+            $maxRefund = round($qty * $lineUnitCost, 2);
+            $refund = $request->filled('refund_amount')
+                ? min((float) $request->refund_amount, $maxRefund)
+                : $maxRefund;
+
+            // Business rule: Never double-credit! Split cleanly between supplier payable reduction and cash refund.
+            $settlement = $request->input('settlement', 'auto');
+            $supplier = $purchase->supplier_id ? Supplier::find($purchase->supplier_id) : null;
+            $dueAdjust = 0.0;
+            $cashRefund = 0.0;
+
+            if ($refund > 0) {
+                if ($settlement === 'due') {
+                    if (!$supplier) {
+                        throw new \RuntimeException('Supplier ledger adjustment ke liye purchase par supplier hona zaroori hai.');
+                    }
+                    $dueAdjust = $refund;
+                } elseif ($settlement === 'cash') {
+                    $cashRefund = $refund;
+                } else {
+                    $billDue = max(0.0, round((float) $purchase->total_cost - (float) $purchase->paid_amount, 2));
+                    if ($supplier && $billDue > 0 && (float) $supplier->balance > 0) {
+                        $dueAdjust = round(min($refund, $billDue, (float) $supplier->balance), 2);
+                    }
+                    $cashRefund = round(max(0.0, $refund - $dueAdjust), 2);
+                }
+            }
+
+            $account = null;
+            if ($cashRefund > 0) {
+                $account = Account::find($request->account_id) ?? Account::where('is_active', true)->first();
+            }
 
             ProductReturn::create([
                 'type'          => 'Purchase',
                 'reference_id'  => $request->purchase_id,
+                'supplier_id'   => $purchase->supplier_id,
+                'warehouse_id'  => $purchase->warehouse_id,
                 'product_id'    => $product->id,
                 'variant_id'    => $variant?->id,
                 'account_id'    => $account ? $account->id : null,
                 'quantity'      => $qty,
                 'refund_amount' => $refund,
-                'return_date'   => now()->toDateString(),
+                'return_date'   => $returnDate,
                 'reason'        => $request->reason,
             ]);
 
             $this->inventory->change($product, -$qty, [
-                'warehouse_id' => Purchase::find($request->purchase_id)?->warehouse_id,
+                'warehouse_id' => $purchase->warehouse_id,
                 'variant_id' => $variant?->id,
                 'type' => 'Purchase Return',
                 'reference_number' => 'RET-PUR-' . $request->purchase_id,
@@ -160,22 +266,27 @@ class ReturnController extends Controller
                 'reason' => 'Purchase Return - ' . ($request->reason ?? ''),
             ]);
 
-            // Add received refund money to account & record in finance
-            if ($refund > 0 && $account) {
-                $account->credit($refund);
+            // Reduce supplier payable ONLY by $dueAdjust
+            if ($supplier && $dueAdjust > 0) {
+                $supplier->decrement('balance', $dueAdjust);
+            }
 
-                $purchase = Purchase::find($request->purchase_id);
+            // Credit cash account ONLY by $cashRefund
+            if ($cashRefund > 0 && $account) {
+                $account->credit($cashRefund);
+
                 FinanceTransaction::create([
                     'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_in'),
                     'type'             => 'payment_in',
-                    'category'         => 'supplier_payment',
+                    'category'         => 'supplier_return',
                     'account_id'       => $account->id,
-                    'supplier_id'      => $purchase ? $purchase->supplier_id : null,
-                    'amount'           => $refund,
+                    'supplier_id'      => $purchase->supplier_id,
+                    'purchase_id'      => $purchase->id,
+                    'amount'           => $cashRefund,
                     'payment_method'   => $account->name,
-                    'payment_date'     => now()->toDateString(),
+                    'payment_date'     => $returnDate,
                     'reference_number' => 'RET-PUR-' . $request->purchase_id,
-                    'notes'            => 'Purchase Return Refund for Bill #' . ($purchase ? $purchase->purchase_number : $request->purchase_id),
+                    'notes'            => 'Purchase Return Refund for Bill #' . $purchase->purchase_number,
                     'user_id'          => Auth::id(),
                 ]);
             }

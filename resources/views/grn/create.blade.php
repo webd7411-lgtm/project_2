@@ -14,10 +14,10 @@
         </div>
         <div class="card-body">
             <div class="row g-2 mb-3">
-                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Ordered</div><div class="fw-bold">{{ $totals['ordered'] + 0 }}</div></div></div>
-                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Already Received</div><div class="fw-bold text-success">{{ $totals['received'] + 0 }}</div></div></div>
-                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Damaged / Short</div><div class="fw-bold text-warning">{{ $totals['damaged'] + 0 }} / {{ $totals['short'] + 0 }}</div></div></div>
-                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Pending</div><div class="fw-bold text-danger">{{ $totals['pending'] + 0 }}</div></div></div>
+                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Ordered</div><div class="fw-bold">{{ fmt_qty($totals['ordered']) }}</div></div></div>
+                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Already Received</div><div class="fw-bold text-success">{{ fmt_qty($totals['received']) }}</div></div></div>
+                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Damaged / Short</div><div class="fw-bold text-warning">{{ fmt_qty($totals['damaged']) }} / {{ fmt_qty($totals['short']) }}</div></div></div>
+                <div class="col-md-3"><div class="border rounded p-2 bg-light"><div class="text-muted small">Pending</div><div class="fw-bold text-danger">{{ fmt_qty($totals['pending']) }}</div></div></div>
             </div>
 
             @if(session('error'))
@@ -81,21 +81,21 @@
                                         @endif
                                         <div class="small text-muted">
                                             @if($canSet)
-                                                1 {{ $product->sub_unit ?: 'Set' }} = {{ $product->conversion_factor + 0 }} {{ $unit }}
+                                                1 {{ $product->sub_unit ?: 'Set' }} = {{ fmt_qty($product->conversion_factor) }} {{ $unit }}
                                             @else
                                                 Unit: {{ $unit }}
                                             @endif
                                         </div>
                                         <input type="hidden" name="items[{{ $index }}][purchase_item_id]" value="{{ $item->id }}">
                                     </td>
-                                    <td class="text-center">{{ $item->quantity + 0 }} <small class="text-muted">{{ $unit }}</small></td>
-                                    <td class="text-center text-success">{{ $item->received_quantity + 0 }}</td>
-                                    <td class="text-center text-danger fw-semibold">{{ $pending + 0 }}</td>
+                                    <td class="text-center">{{ fmt_qty($item->quantity) }} <small class="text-muted">{{ $unit }}</small></td>
+                                    <td class="text-center text-success">{{ fmt_qty($item->received_quantity) }}</td>
+                                    <td class="text-center text-danger fw-semibold">{{ fmt_qty($pending) }}</td>
                                     <td>
                                         <select name="items[{{ $index }}][unit]" class="form-select form-select-sm unit-choice" onchange="updateRow(this)">
                                             <option value="{{ $unit }}">{{ $unit }} (base)</option>
                                             @if($canSet)
-                                                <option value="{{ $product->sub_unit ?: 'Set' }}">{{ $product->sub_unit ?: 'Set' }} ({{ $product->conversion_factor + 0 }} {{ $unit }})</option>
+                                                <option value="{{ $product->sub_unit ?: 'Set' }}">{{ $product->sub_unit ?: 'Set' }} ({{ fmt_qty($product->conversion_factor) }} {{ $unit }})</option>
                                             @endif
                                         </select>
                                     </td>

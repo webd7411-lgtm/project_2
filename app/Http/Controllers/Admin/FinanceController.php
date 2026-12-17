@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\FinanceTransaction;
+use App\Models\Payment;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,8 +18,8 @@ class FinanceController extends Controller
     public function __construct()
     {
         $this->middleware('permission:finance.overview')->only(['dashboard']);
-        $this->middleware('permission:finance.payment_in')->only(['paymentInIndex', 'paymentInCreate', 'paymentInStore']);
-        $this->middleware('permission:finance.payment_out')->only(['paymentOutIndex', 'paymentOutCreate', 'paymentOutStore']);
+        $this->middleware('permission:finance.payment_in')->only(['paymentInIndex', 'paymentInCreate', 'paymentInStore', 'paymentInEdit', 'paymentInUpdate']);
+        $this->middleware('permission:finance.payment_out')->only(['paymentOutIndex', 'paymentOutCreate', 'paymentOutStore', 'paymentOutEdit', 'paymentOutUpdate']);
         $this->middleware('permission:finance.transfers')->only(['transferIndex', 'transferCreate', 'transferStore']);
         $this->middleware('permission:finance.delete_transaction')->only(['destroy']);
         $this->middleware('permission:accounts.statement')->only(['statement', 'voucher']);
@@ -96,7 +97,7 @@ class FinanceController extends Controller
         $totalAmount = (clone $query)->sum('amount');
         $transactions = $query->latest('payment_date')->latest('id')->paginate(25);
 
-        $customers = Customer::orderBy('name')->get();
+        $customers = Customer::where('is_active', true)->orderBy('name')->get();
         $accounts = Account::where('is_active', true)->get();
 
         return view('admin.finance.payment_in.index', compact('transactions', 'totalAmount', 'customers', 'accounts'));
@@ -182,7 +183,14 @@ class FinanceController extends Controller
         if ($transaction->type !== 'payment_in') {
             abort(404);
         }
-        $customers = Customer::orderBy('name')->get();
+        if ($this->isLinkedSystemVoucher($transaction)) {
+            return redirect()->route('admin.finance.payment-in.index')
+                ->with('error', 'Yeh voucher Sale / Purchase / Return / Expense se linked hai. Isay directly Finance se edit nahi kiya ja sakta — asal bill/record se edit karein.');
+        }
+        $customers = Customer::where('is_active', true)
+            ->when($transaction->customer_id, fn($q) => $q->orWhere('id', $transaction->customer_id))
+            ->orderBy('name')
+            ->get();
         $accounts = Account::where('is_active', true)->get();
         return view('admin.finance.payment_in.edit', compact('transaction', 'customers', 'accounts'));
     }
@@ -194,6 +202,10 @@ class FinanceController extends Controller
     {
         if ($transaction->type !== 'payment_in') {
             abort(404);
+        }
+        if ($this->isLinkedSystemVoucher($transaction)) {
+            return redirect()->route('admin.finance.payment-in.index')
+                ->with('error', 'Yeh voucher Sale / Purchase / Return / Expense se linked hai. Isay directly Finance se edit nahi kiya ja sakta.');
         }
 
         $request->validate([
@@ -227,6 +239,28 @@ class FinanceController extends Controller
             if ($request->category === 'customer_payment' && $request->customer_id) {
                 $newCustomer = Customer::findOrFail($request->customer_id);
                 $newCustomer->decrement('balance', (float)$request->amount);
+            }
+
+            // Sync legacy payments row so Customer Ledger & Dashboard stay accurate
+            $legacyPayment = Payment::where('paymentable_type', Customer::class)
+                ->where('notes', 'like', "Voucher #{$transaction->voucher_number}%")
+                ->first();
+            if ($request->category === 'customer_payment' && $request->customer_id) {
+                $legacyData = [
+                    'amount'           => $request->amount,
+                    'payment_method'   => $request->payment_method,
+                    'payment_date'     => $request->payment_date,
+                    'notes'            => "Voucher #{$transaction->voucher_number} - " . ($request->notes ?? ''),
+                    'paymentable_type' => Customer::class,
+                    'paymentable_id'   => $request->customer_id,
+                ];
+                if ($legacyPayment) {
+                    $legacyPayment->update($legacyData);
+                } else {
+                    Payment::create($legacyData);
+                }
+            } elseif ($legacyPayment) {
+                $legacyPayment->delete();
             }
 
             $transaction->update([
@@ -272,7 +306,7 @@ class FinanceController extends Controller
         $totalAmount = (clone $query)->sum('amount');
         $transactions = $query->latest('payment_date')->latest('id')->paginate(25);
 
-        $suppliers = Supplier::orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
         $accounts = Account::where('is_active', true)->get();
 
         return view('admin.finance.payment_out.index', compact('transactions', 'totalAmount', 'suppliers', 'accounts'));
@@ -303,6 +337,12 @@ class FinanceController extends Controller
         ]);
 
         return DB::transaction(function () use ($request) {
+            $account = Account::lockForUpdate()->findOrFail($request->account_id);
+            if ((float) $account->current_balance < (float) $request->amount - 0.009) {
+                return redirect()->back()->withInput()
+                    ->with('error', "Insufficient balance in '{$account->name}'. Available: Rs. " . number_format((float) $account->current_balance, 2) . ", Requested: Rs. " . number_format((float) $request->amount, 2) . ".");
+            }
+
             $voucherNumber = FinanceTransaction::generateVoucherNumber('payment_out');
 
             $transaction = FinanceTransaction::create([
@@ -320,7 +360,6 @@ class FinanceController extends Controller
             ]);
 
             // Debit the account
-            $account = Account::findOrFail($request->account_id);
             $account->debit($request->amount);
 
             // Deduct supplier payable balance if supplier payment
@@ -358,7 +397,14 @@ class FinanceController extends Controller
         if ($transaction->type !== 'payment_out') {
             abort(404);
         }
-        $suppliers = Supplier::orderBy('name')->get();
+        if ($this->isLinkedSystemVoucher($transaction)) {
+            return redirect()->route('admin.finance.payment-out.index')
+                ->with('error', 'Yeh voucher Sale / Purchase / Return / Expense se linked hai. Isay directly Finance se edit nahi kiya ja sakta — asal bill/record se edit karein.');
+        }
+        $suppliers = Supplier::where('is_active', true)
+            ->when($transaction->supplier_id, fn($q) => $q->orWhere('id', $transaction->supplier_id))
+            ->orderBy('name')
+            ->get();
         $accounts = Account::where('is_active', true)->get();
         return view('admin.finance.payment_out.edit', compact('transaction', 'suppliers', 'accounts'));
     }
@@ -370,6 +416,10 @@ class FinanceController extends Controller
     {
         if ($transaction->type !== 'payment_out') {
             abort(404);
+        }
+        if ($this->isLinkedSystemVoucher($transaction)) {
+            return redirect()->route('admin.finance.payment-out.index')
+                ->with('error', 'Yeh voucher Sale / Purchase / Return / Expense se linked hai. Isay directly Finance se edit nahi kiya ja sakta.');
         }
 
         $request->validate([
@@ -384,6 +434,15 @@ class FinanceController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $transaction) {
+            // Check overdraft before mutating balances
+            $targetAccount = Account::lockForUpdate()->findOrFail($request->account_id);
+            $effectiveAvailable = (float) $targetAccount->current_balance
+                + ((int) $targetAccount->id === (int) $transaction->account_id ? (float) $transaction->amount : 0.0);
+            if ($effectiveAvailable < (float) $request->amount - 0.009) {
+                return redirect()->back()->withInput()
+                    ->with('error', "Insufficient balance in '{$targetAccount->name}'. Available: Rs. " . number_format($effectiveAvailable, 2) . ".");
+            }
+
             // 1. REVERT PREVIOUS:
             $oldAccount = Account::find($transaction->account_id);
             if ($oldAccount) {
@@ -403,6 +462,28 @@ class FinanceController extends Controller
             if ($request->category === 'supplier_payment' && $request->supplier_id) {
                 $newSupplier = Supplier::findOrFail($request->supplier_id);
                 $newSupplier->decrement('balance', (float)$request->amount);
+            }
+
+            // Sync legacy payments row so Vendor Ledger & Dashboard stay accurate
+            $legacyPayment = Payment::where('paymentable_type', Supplier::class)
+                ->where('notes', 'like', "Voucher #{$transaction->voucher_number}%")
+                ->first();
+            if ($request->category === 'supplier_payment' && $request->supplier_id) {
+                $legacyData = [
+                    'amount'           => $request->amount,
+                    'payment_method'   => $request->payment_method,
+                    'payment_date'     => $request->payment_date,
+                    'notes'            => "Voucher #{$transaction->voucher_number} - " . ($request->notes ?? ''),
+                    'paymentable_type' => Supplier::class,
+                    'paymentable_id'   => $request->supplier_id,
+                ];
+                if ($legacyPayment) {
+                    $legacyPayment->update($legacyData);
+                } else {
+                    Payment::create($legacyData);
+                }
+            } elseif ($legacyPayment) {
+                $legacyPayment->delete();
             }
 
             $transaction->update([
@@ -458,8 +539,13 @@ class FinanceController extends Controller
         ]);
 
         return DB::transaction(function () use ($request) {
-            $fromAccount = Account::findOrFail($request->from_account_id);
-            $toAccount   = Account::findOrFail($request->to_account_id);
+            $fromAccount = Account::lockForUpdate()->findOrFail($request->from_account_id);
+            $toAccount   = Account::lockForUpdate()->findOrFail($request->to_account_id);
+
+            if ((float) $fromAccount->current_balance < (float) $request->amount - 0.009) {
+                return redirect()->back()->withInput()
+                    ->with('error', "Insufficient balance in '{$fromAccount->name}'. Available: Rs. " . number_format((float) $fromAccount->current_balance, 2) . ", Requested: Rs. " . number_format((float) $request->amount, 2) . ".");
+            }
 
             $voucherNumber = FinanceTransaction::generateVoucherNumber('transfer');
 
@@ -503,6 +589,11 @@ class FinanceController extends Controller
      */
     public function destroy(FinanceTransaction $transaction)
     {
+        if ($this->isLinkedSystemVoucher($transaction)) {
+            return redirect()->back()
+                ->with('error', 'Yeh voucher Sale / Purchase / Return / Expense se linked hai. Isay directly Finance se delete nahi kiya ja sakta — asal Sale/Purchase/Expense cancel ya delete karein.');
+        }
+
         return DB::transaction(function () use ($transaction) {
             // Revert balances
             if ($transaction->type === 'payment_in') {
@@ -529,6 +620,12 @@ class FinanceController extends Controller
             }
 
             $voucherNumber = $transaction->voucher_number;
+
+            // Remove matching legacy Payment row so Customer/Vendor Ledgers & Dashboard never show ghost entries
+            if ($voucherNumber) {
+                Payment::where('notes', 'like', "Voucher #{$voucherNumber}%")->delete();
+            }
+
             $transaction->delete();
 
             if (class_exists(AuditLog::class)) {
@@ -537,6 +634,36 @@ class FinanceController extends Controller
 
             return redirect()->back()->with('success', "Transaction #{$voucherNumber} was deleted and balances were reversed.");
         });
+    }
+
+    /**
+     * System-generated vouchers linked to Sales, Purchases, Returns, Exchanges, or Expenses
+     * must be modified/cancelled from their originating module so accounts & bills stay in sync.
+     */
+    protected function isLinkedSystemVoucher(FinanceTransaction $transaction): bool
+    {
+        if ($transaction->sale_id !== null || $transaction->purchase_id !== null) {
+            return true;
+        }
+
+        if (in_array($transaction->category, [
+            'pos_sale',
+            'customer_return',
+            'supplier_return',
+            'sale_exchange',
+            'purchase_exchange',
+        ], true)) {
+            return true;
+        }
+
+        $ref = (string) ($transaction->reference_number ?? '');
+        foreach (['EXP-', 'RET-', 'INV-', 'PUR-', 'RSN-', 'RPN-', 'EXS-'] as $prefix) {
+            if ($ref !== '' && str_starts_with($ref, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

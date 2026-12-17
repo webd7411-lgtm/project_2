@@ -191,7 +191,7 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover align-middle mb-0">
+                <table class="table table-bordered table-hover align-middle mb-0 cashbook-register-table">
                     <thead class="table-light">
                         <tr>
                             <th style="width: 110px;">Date & Time</th>
@@ -209,30 +209,30 @@
                     <tbody>
                         <!-- Opening Balance Row -->
                         <tr class="table-secondary">
-                            <td>-</td>
-                            <td><span class="badge bg-secondary">OPENING</span></td>
-                            <td><span class="badge bg-light text-dark border">Starting</span></td>
-                            <td class="fw-semibold">Starting Cash Balance Prior to {{ \Carbon\Carbon::parse($from)->format('d M, Y') }}</td>
-                            <td><small class="text-muted">{{ $selectedAccount ? $selectedAccount->name : 'All Accounts' }}</small></td>
-                            <td>-</td>
-                            <td class="text-end text-muted">-</td>
-                            <td class="text-end text-muted">-</td>
-                            <td class="text-end fw-bold">Rs. {{ number_format($openingBalance, 2) }}</td>
-                            <td class="no-print"></td>
+                            <td data-label="Date &amp; Time">-</td>
+                            <td data-label="Voucher / Inv #"><span class="badge bg-secondary">OPENING</span></td>
+                            <td data-label="Category"><span class="badge bg-light text-dark border">Starting</span></td>
+                            <td data-label="Description / Party" class="fw-semibold">Starting Cash Balance Prior to {{ \Carbon\Carbon::parse($from)->format('d M, Y') }}</td>
+                            <td data-label="Account"><small class="text-muted">{{ $selectedAccount ? $selectedAccount->name : 'All Accounts' }}</small></td>
+                            <td data-label="Method">-</td>
+                            <td data-label="Cash In (+)" class="text-end text-muted">-</td>
+                            <td data-label="Cash Out (-)" class="text-end text-muted">-</td>
+                            <td data-label="Balance" class="text-end fw-bold">Rs. {{ number_format($openingBalance, 2) }}</td>
+                            <td data-label="Action" class="no-print"></td>
                         </tr>
 
                         @forelse($cashbookEntries as $entry)
                         <tr>
-                            <td>
+                            <td data-label="Date &amp; Time">
                                 <span class="fw-semibold">{{ \Carbon\Carbon::parse($entry['date'])->format('d M, Y') }}</span>
                                 <small class="text-muted d-block">{{ $entry['time'] }}</small>
                             </td>
-                            <td>
+                            <td data-label="Voucher / Inv #">
                                 <a href="{{ $entry['url'] }}" class="fw-bold text-decoration-none">
                                     {{ $entry['voucher'] }}
                                 </a>
                             </td>
-                            <td>
+                            <td data-label="Category">
                                 @php
                                     $bColor = $entry['badge_color'] ?? 'secondary';
                                 @endphp
@@ -240,41 +240,41 @@
                                     {{ $entry['badge'] ?? $entry['type'] }}
                                 </span>
                             </td>
-                            <td>
+                            <td data-label="Description / Party">
                                 <span class="fw-semibold text-dark">{{ $entry['party'] }}</span>
                                 @if($entry['ref'])
                                     <small class="text-muted d-block font-monospace">Ref: {{ $entry['ref'] }}</small>
                                 @endif
                             </td>
-                            <td>{{ $entry['account'] }}</td>
-                            <td>
+                            <td data-label="Account">{{ $entry['account'] }}</td>
+                            <td data-label="Method">
                                 <span class="badge bg-light text-dark border">{{ $entry['method'] }}</span>
                             </td>
-                            <td class="text-end fw-semibold text-success">
+                            <td data-label="Cash In (+)" class="text-end fw-semibold text-success">
                                 @if($entry['credit'] > 0)
                                     + {{ number_format($entry['credit'], 2) }}
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td class="text-end fw-semibold text-danger">
+                            <td data-label="Cash Out (-)" class="text-end fw-semibold text-danger">
                                 @if($entry['debit'] > 0)
                                     - {{ number_format($entry['debit'], 2) }}
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td class="text-end fw-bold {{ $entry['balance'] >= 0 ? 'text-primary' : 'text-danger' }}">
+                            <td data-label="Balance" class="text-end fw-bold {{ $entry['balance'] >= 0 ? 'text-primary' : 'text-danger' }}">
                                 Rs. {{ number_format($entry['balance'], 2) }}
                             </td>
-                            <td class="text-center no-print">
+                            <td data-label="Action" class="text-center no-print">
                                 <a href="{{ $entry['url'] }}" class="btn btn-sm btn-outline-primary py-0 px-2" title="View / Print Slip">
                                     <i class="bi bi-eye"></i>
                                 </a>
                             </td>
                         </tr>
                         @empty
-                        <tr>
+                        <tr class="cashbook-empty-row">
                             <td colspan="10" class="text-center text-muted py-5">
                                 No entries recorded for the selected period.
                             </td>

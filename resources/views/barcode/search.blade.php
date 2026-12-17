@@ -35,7 +35,7 @@
                         <td><code>{{ $p->barcode }}</code></td>
                         <td>{{ $p->name }}</td>
                         <td>{{ number_format($p->selling_price, 2) }}</td>
-                        <td>{{ $p->quantity }}</td>
+                        <td>{{ fmt_qty($p->quantity) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -78,7 +78,7 @@
                     '<tr><th>Barcode:</th><td><code>' + p.barcode + '</code></td></tr>' +
                     '<tr><th>Category:</th><td>' + cat + '</td></tr>' +
                     '<tr><th>Brand:</th><td>' + brand + '</td></tr>' +
-                    '<tr><th>Selling Price:</th><td><strong>' + parseFloat(p.selling_price).toFixed(2) + '</strong></td></tr>' +
+                    '<tr><th>Selling Price:</th><td><strong>' + window.fmtNum(p.selling_price) + '</strong></td></tr>' +
                     '<tr><th>Stock:</th><td>' + p.quantity + '</td></tr>' +
                     '</table></div>';
             } else {

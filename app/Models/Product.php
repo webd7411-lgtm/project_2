@@ -48,6 +48,51 @@ class Product extends Model
         return !empty($this->sub_unit) && $this->conversion_factor > 1;
     }
 
+    /**
+     * Unit cost for this product from its most recent non-cancelled
+     * purchase line (PurchaseItem.cost_price).
+     *
+     * Falls back to the product's purchase_price when the product
+     * has no purchase yet.
+     */
+    public function lastPurchaseCostPerUnit(): float
+    {
+        $query = PurchaseItem::query()
+            ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
+            ->where('purchase_items.product_id', $this->id)
+            ->where('purchases.is_cancelled', false)
+            ->orderByDesc('purchases.purchase_date')
+            ->orderByDesc('purchases.id')
+            ->orderByDesc('purchase_items.id')
+            ->select('purchase_items.cost_price')
+            ->first();
+
+        if ($query) {
+            return (float) $query->cost_price;
+        }
+
+        return (float) ($this->purchase_price ?: 0);
+    }
+
+    /**
+     * Resolve the last purchase unit cost for a product/variant id
+     * without loading the model first.
+     */
+    public static function lastPurchaseCostFor(int $productId, ?int $variantId = null): float
+    {
+        if ($variantId !== null) {
+            $variant = ProductVariant::find($variantId);
+
+            if ($variant) {
+                return $variant->lastPurchaseCostPerUnit();
+            }
+        }
+
+        $product = static::find($productId);
+
+        return $product ? $product->lastPurchaseCostPerUnit() : 0.0;
+    }
+
     public function isSet(): bool
     {
         return $this->product_type === 'set';
@@ -164,6 +209,13 @@ class Product extends Model
         if (!$shop) {
             return (float)$this->quantity;
         }
+
+        // Legacy data: warehouse_stock rows kabhi bane hi nahi, is liye product
+        // ki total quantity hi shop stock maan lo (warna POS me 0 dikhta hai).
+        if (!$this->warehouseStock()->exists()) {
+            return (float) $this->quantity;
+        }
+
         return (float) $this->warehouseStock()->where('warehouse_id', $shop->id)->sum('quantity');
     }
 

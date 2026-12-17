@@ -1,0 +1,2064 @@
+/* ==========================================================================
+   ALI CUT PEACE — ULTRA-PREMIUM MOBILE APP UI & SEMANTIC TABLE COLOR SYSTEM
+   --------------------------------------------------------------------------
+   100% Zero-NPM | Strict Zero Horizontal Scroll | Native Mobile App Feel
+   Loaded LAST after acp-responsive.css. Supports Light Mode, Dark Mode & Print.
+   ========================================================================== */
+
+:root {
+    /* Semantic Table & Badge Palette */
+    --acp-sem-emerald: #059669;
+    --acp-sem-emerald-ink: #065f46;
+    --acp-sem-emerald-bg: rgba(16, 185, 129, 0.11);
+    --acp-sem-emerald-border: rgba(16, 185, 129, 0.28);
+
+    --acp-sem-rose: #e11d48;
+    --acp-sem-rose-ink: #9f1239;
+    --acp-sem-rose-bg: rgba(244, 63, 94, 0.10);
+    --acp-sem-rose-border: rgba(244, 63, 94, 0.28);
+
+    --acp-sem-amber: #d97706;
+    --acp-sem-amber-ink: #92400e;
+    --acp-sem-amber-bg: rgba(245, 158, 11, 0.12);
+    --acp-sem-amber-border: rgba(245, 158, 11, 0.30);
+
+    --acp-sem-indigo: #4f46e5;
+    --acp-sem-indigo-ink: #3730a3;
+    --acp-sem-indigo-bg: rgba(99, 102, 241, 0.10);
+    --acp-sem-indigo-border: rgba(99, 102, 241, 0.24);
+
+    --acp-sem-sky: #0284c7;
+    --acp-sem-sky-ink: #075985;
+    --acp-sem-sky-bg: rgba(14, 165, 233, 0.10);
+    --acp-sem-sky-border: rgba(14, 165, 233, 0.24);
+
+    --acp-table-head-bg: linear-gradient(135deg, #0b1629 0%, #152845 60%, #10203a 100%);
+    --acp-table-head-text: #f8fafc;
+    --acp-table-zebra: rgba(244, 241, 234, 0.52);
+    --acp-table-hover: rgba(212, 175, 55, 0.09);
+    --acp-table-foot-bg: linear-gradient(180deg, #f3efe4 0%, #ebe4d3 100%);
+}
+
+/* ==========================================================================
+   1. STRICT ZERO HORIZONTAL SCROLL FOUNDATION (ALL VIEWPORTS)
+   ========================================================================== */
+html {
+    max-width: 100% !important;
+    overflow-x: clip !important;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    max-width: 100% !important;
+    overflow-x: clip !important;
+    overscroll-behavior-x: none;
+}
+
+#content,
+#content > .page-content,
+#content .container,
+#content .container-fluid,
+#content .card,
+#content .card-body,
+#content .card-header,
+#content .card-footer,
+#content .tab-content,
+#content .tab-pane,
+#content .accordion-body,
+#content .alert {
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+/* Prevent Bootstrap negative row margins from leaking outside viewport */
+#content .row {
+    max-width: 100%;
+    min-width: 0;
+}
+
+#content .row > [class*="col"] {
+    min-width: 0;
+}
+
+/* Prevent any stray SVG/Canvas/Image/Select/Input from pushing width */
+#content img,
+#content svg,
+#content canvas,
+#content iframe,
+#content video,
+#content pre,
+#content code {
+    max-width: 100%;
+}
+
+#content pre {
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* ==========================================================================
+   2. PREMIUM COLOR-CODED TABLES (DESKTOP + TABLET + MOBILE)
+   ========================================================================== */
+.table-responsive {
+    border-radius: 14px;
+    border: 1px solid var(--acp-line, #e8e3d7);
+    background: var(--acp-paper, #ffffff);
+}
+
+.card > .table-responsive,
+.card-body > .table-responsive {
+    border: 1px solid var(--acp-line, #e8e3d7);
+}
+
+/* Rich Midnight-Navy Header with Gold Bottom Trim */
+#content table.table > thead > tr > th,
+#content table.table > thead > tr > td {
+    background: var(--acp-table-head-bg) !important;
+    color: var(--acp-table-head-text) !important;
+    border-bottom: 2px solid var(--acp-gold-500, #d4af37) !important;
+    border-top: 0 !important;
+    font-size: 0.71rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.055em !important;
+    text-transform: uppercase;
+    padding: 0.78rem 0.85rem !important;
+    vertical-align: middle;
+}
+
+/* Semantic Header Hints */
+#content table.table > thead > tr > th.acp-col-in {
+    color: #6ee7b7 !important;
+}
+
+#content table.table > thead > tr > th.acp-col-out {
+    color: #fda4af !important;
+}
+
+#content table.table > thead > tr > th.acp-col-warn {
+    color: #fcd34d !important;
+}
+
+#content table.table > thead > tr > th.acp-col-total {
+    color: #f4e4ae !important;
+}
+
+#content table.table > thead > tr > th.acp-col-qty,
+#content table.table > thead > tr > th.acp-col-id {
+    color: #bae6fd !important;
+}
+
+/* Crisp Zebra Striping & Smooth Hover */
+#content table.table > tbody > tr:nth-child(even) > td,
+#content table.table > tbody > tr:nth-child(even) > th {
+    background-color: var(--acp-table-zebra);
+}
+
+#content table.table > tbody > tr {
+    transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#content table.table > tbody > tr:hover > td,
+#content table.table > tbody > tr:hover > th {
+    background-color: var(--acp-table-hover) !important;
+}
+
+#content table.table > tbody > tr > td {
+    padding: 0.68rem 0.85rem;
+    border-bottom: 1px solid #ece7db !important;
+    vertical-align: middle;
+    font-size: 0.86rem;
+    color: var(--acp-ink, #0b1526);
+}
+
+/* Semantic Cell Highlights (Desktop & Mobile) */
+#content table.table td.acp-cell-positive {
+    color: var(--acp-sem-emerald-ink) !important;
+    font-weight: 700;
+    background-color: rgba(16, 185, 129, 0.045);
+}
+
+#content table.table td.acp-cell-negative {
+    color: var(--acp-sem-rose-ink) !important;
+    font-weight: 700;
+    background-color: rgba(244, 63, 94, 0.045);
+}
+
+#content table.table td.acp-cell-warning {
+    color: var(--acp-sem-amber-ink) !important;
+    font-weight: 600;
+}
+
+#content table.table td.acp-cell-total {
+    color: var(--acp-navy-900, #0a1322) !important;
+    font-weight: 800;
+    background-color: rgba(212, 175, 55, 0.065);
+}
+
+#content table.table td.acp-cell-id {
+    color: var(--acp-sem-indigo-ink) !important;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+#content table.table td.acp-cell-qty {
+    color: var(--acp-sem-sky-ink) !important;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Row-level Subtle Status Accent (Desktop) */
+@media (min-width: 992px) {
+    #content table.table > tbody > tr.acp-row-success > td:first-child {
+        box-shadow: inset 3px 0 0 0 var(--acp-sem-emerald);
+    }
+    #content table.table > tbody > tr.acp-row-danger > td:first-child {
+        box-shadow: inset 3px 0 0 0 var(--acp-sem-rose);
+    }
+    #content table.table > tbody > tr.acp-row-warning > td:first-child {
+        box-shadow: inset 3px 0 0 0 var(--acp-sem-amber);
+    }
+    #content table.table > tbody > tr.acp-row-info > td:first-child {
+        box-shadow: inset 3px 0 0 0 var(--acp-sem-indigo);
+    }
+}
+
+/* Rich Footer / Totals Bar */
+#content table.table > tfoot > tr > td,
+#content table.table > tfoot > tr > th {
+    background: var(--acp-table-foot-bg) !important;
+    color: var(--acp-navy-950, #050a13) !important;
+    border-top: 2px solid var(--acp-gold-400, #e0bd57) !important;
+    font-weight: 800 !important;
+    font-size: 0.88rem;
+    padding: 0.75rem 0.85rem !important;
+}
+
+/* Crisp Tabular Numerals for Financial Clarity */
+#content table.table td,
+#content .stat-card-amount,
+#content .fw-bold {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   2B. GLOBAL AUTO-GROW BOXES & COMPACT POS CART ITEM STYLING (ALL SCREENS)
+   Prevents numbers/text from ever overflowing outside boxes anywhere
+   ========================================================================== */
+#content .acp-auto-grow-box,
+.modal .acp-auto-grow-box {
+    height: auto !important;
+    min-height: 36px;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Global safety: summary/total flex rows inside modals & cards wrap & expand cleanly */
+.modal-body .rounded.d-flex.justify-content-between,
+#content .card-body .rounded.d-flex.justify-content-between,
+#content .pos-cart .bg-light .d-flex.justify-content-between {
+    height: auto !important;
+    flex-wrap: wrap;
+    row-gap: 0.18rem;
+    column-gap: 0.4rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Fix POS Sale Cart Header visibility (Midnight Navy + Crisp White) */
+#content .pos-cart .card-header.bg-dark {
+    background: linear-gradient(135deg, #0b1629 0%, #162c4d 100%) !important;
+    color: #ffffff !important;
+    border-bottom: 2px solid rgba(212, 175, 55, 0.42) !important;
+}
+
+#content .pos-cart .card-header.bg-dark span,
+#content .pos-cart .card-header.bg-dark i {
+    color: #ffffff !important;
+}
+
+#content .pos-cart .card-header.bg-dark .badge {
+    background: rgba(212, 175, 55, 0.22) !important;
+    color: #f4e4ae !important;
+    border: 1px solid rgba(212, 175, 55, 0.45) !important;
+}
+
+/* Compact 2-Line POS Cart Item Box */
+.cart-item.acp-cart-compact {
+    padding: 7px 9px !important;
+    border-bottom: 1px solid #ece7db !important;
+}
+
+.cart-item.acp-cart-compact:last-child {
+    border-bottom: 0 !important;
+}
+
+.acp-cart-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 5px;
+}
+
+.acp-cart-name-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem;
+}
+
+.acp-cart-prod-name {
+    font-size: 0.82rem;
+    line-height: 1.22;
+    word-break: break-word;
+}
+
+.acp-cart-micro-badge {
+    font-size: 0.62rem !important;
+    padding: 0.12rem 0.35rem !important;
+}
+
+.acp-cart-price-edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 1px 4px 1px 6px;
+}
+
+.acp-cart-price-edit:focus-within {
+    border-color: #d4af37;
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22);
+    background: #ffffff;
+}
+
+.acp-cart-rs {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.acp-cart-price-input {
+    width: 74px !important;
+    min-width: 58px !important;
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 3px !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-align: right !important;
+    font-weight: 800 !important;
+    font-size: 0.82rem !important;
+    color: #0b1526 !important;
+}
+
+.acp-cart-row-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+.acp-cart-meta-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.acp-cart-unit-badge {
+    font-size: 0.66rem !important;
+    padding: 0.22rem 0.48rem !important;
+}
+
+.acp-cart-qty-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 !important;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.acp-cart-qty-input {
+    width: 58px !important;
+    min-width: 48px !important;
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 4px !important;
+    text-align: center !important;
+    font-weight: 700 !important;
+    font-size: 0.8rem !important;
+    border-radius: 6px !important;
+}
+
+.acp-cart-del-btn {
+    min-height: 26px !important;
+    padding: 2px 5px !important;
+    font-size: 0.85rem !important;
+    line-height: 1 !important;
+    flex-shrink: 0;
+}
+
+html[data-theme="dark"] .acp-cart-price-edit {
+    background: #13223b;
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .acp-cart-price-input {
+    color: #f8fafc !important;
+}
+
+/* ==========================================================================
+   3. NATIVE MOBILE APP SHELL & LAYOUT (<= 991.98px)
+   ========================================================================== */
+@media screen and (max-width: 991.98px) {
+    /* Kill any inline min-width or fixed pixel width that causes horizontal scroll */
+    #content table th[style*="min-width"],
+    #content table td[style*="min-width"],
+    #content table th[style*="width:"],
+    #content table td[style*="width:"],
+    #content div[style*="min-width"] {
+        min-width: 0 !important;
+    }
+
+    #content .row {
+        --bs-gutter-x: 0.65rem;
+        margin-left: calc(-0.5 * var(--bs-gutter-x));
+        margin-right: calc(-0.5 * var(--bs-gutter-x));
+    }
+
+    /* Native App Top Bar */
+    .top-navbar {
+        min-height: 52px !important;
+        padding: max(6px, env(safe-area-inset-top, 0px)) 10px 6px !important;
+        box-shadow: 0 6px 20px -8px rgba(5, 10, 19, 0.55) !important;
+    }
+
+    .top-navbar .brand-title {
+        font-size: 0.92rem !important;
+        letter-spacing: -0.015em;
+    }
+
+    /* Native App Glassmorphic Bottom Navigation Bar */
+    .acp-mobile-bottom-nav {
+        min-height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+        background: rgba(8, 16, 30, 0.96) !important;
+        border-top: 1px solid rgba(212, 175, 55, 0.28) !important;
+        box-shadow: 0 -10px 28px rgba(5, 10, 19, 0.28) !important;
+        gap: 4px;
+    }
+
+    .acp-mobile-bottom-nav a,
+    .acp-mobile-bottom-nav button {
+        border-radius: 12px !important;
+        min-height: 48px !important;
+        padding: 5px 4px !important;
+        gap: 3px !important;
+        font-size: 0.66rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.01em;
+        transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+    }
+
+    .acp-mobile-bottom-nav a:active,
+    .acp-mobile-bottom-nav button:active {
+        transform: scale(0.94);
+    }
+
+    .acp-mobile-bottom-nav a.active,
+    .acp-mobile-bottom-nav a[aria-current="page"] {
+        background: linear-gradient(180deg, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.08) 100%) !important;
+        color: #f4e4ae !important;
+        box-shadow: inset 0 1px 0 rgba(244, 228, 174, 0.35);
+    }
+
+    .acp-mobile-bottom-nav i {
+        font-size: 1.15rem !important;
+    }
+
+    /* Native App Page Hero Header */
+    .acp-page-hero {
+        padding: 0.78rem 0.9rem !important;
+        border-radius: 14px !important;
+        border-left-width: 4px !important;
+        margin-bottom: 0.85rem !important;
+        display: flex !important;
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 0.65rem !important;
+    }
+
+    .acp-page-hero > .acp-hero-title-wrap {
+        width: 100%;
+    }
+
+    .acp-page-hero > :last-child:not(.acp-hero-title-wrap) {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 0.45rem !important;
+        width: 100% !important;
+    }
+
+    .acp-page-hero > :last-child:not(.acp-hero-title-wrap) > .btn,
+    .acp-page-hero > :last-child:not(.acp-hero-title-wrap) > a.btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        text-align: center;
+        font-size: 0.8rem !important;
+        padding: 0.48rem 0.75rem !important;
+        min-height: 40px !important;
+        border-radius: 10px !important;
+    }
+
+    /* Clean Mobile Cards */
+    #content .card {
+        border-radius: 14px !important;
+        margin-bottom: 0.85rem;
+    }
+
+    #content .card-header {
+        padding: 0.68rem 0.85rem !important;
+        font-size: 0.88rem !important;
+        border-top-left-radius: 14px !important;
+        border-top-right-radius: 14px !important;
+    }
+
+    #content .card-body {
+        padding: 0.8rem 0.85rem !important;
+    }
+
+    /* Breadcrumbs compact on mobile */
+    .acp-breadcrumb,
+    .breadcrumb {
+        font-size: 0.74rem !important;
+        margin-bottom: 0.6rem !important;
+    }
+
+    /* ======================================================================
+       PREMIUM MOBILE TABLE -> COMPACT 2-COLUMN NATIVE APP RECORD CARDS
+       High specificity (#content table.table.responsive-card-table:not(.table-no-card))
+       overrides legacy app.css single-column rules completely.
+       ====================================================================== */
+    #content .table-responsive {
+        overflow-x: visible !important;
+        border: 0 !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* Even tables without .responsive-card-table inside .card-body stay safe */
+    #content .table-responsive:not(:has(table.responsive-card-table)):not(:has(table.cashbook-register-table)) {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100% !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card),
+    #content table.datatable.responsive-card-table:not(.table-no-card) {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        background: transparent !important;
+        border: 0 !important;
+        margin: 0 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > thead,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > thead {
+        display: none !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)) !important;
+        gap: 0.6rem !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        border: 0 !important;
+    }
+
+    /* Individual Mobile Record Card — Compact 2-Column Grid */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        align-items: stretch !important;
+        gap: 0.32rem 0.45rem !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        padding: 0.6rem 0.68rem !important;
+        background: #ffffff !important;
+        border: 1px solid #e6dfd0 !important;
+        border-left: 4px solid #1b3050 !important;
+        border-radius: 13px !important;
+        box-shadow: 0 3px 12px -4px rgba(11, 21, 38, 0.08), 0 1px 2px rgba(11, 21, 38, 0.04) !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+    }
+
+    /* Semantic Left Accent Rail & Subtle Card Tint by Row Status */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-success,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-success {
+        border-left: 4px solid var(--acp-sem-emerald) !important;
+        background: linear-gradient(145deg, #ffffff 60%, #f1fbf7 100%) !important;
+        border-color: var(--acp-sem-emerald-border) !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-danger,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-danger {
+        border-left: 4px solid var(--acp-sem-rose) !important;
+        background: linear-gradient(145deg, #ffffff 60%, #fff4f6 100%) !important;
+        border-color: var(--acp-sem-rose-border) !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-warning,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-warning {
+        border-left: 4px solid var(--acp-sem-amber) !important;
+        background: linear-gradient(145deg, #ffffff 60%, #fffbeb 100%) !important;
+        border-color: var(--acp-sem-amber-border) !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-info,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-info {
+        border-left: 4px solid var(--acp-sem-indigo) !important;
+        background: linear-gradient(145deg, #ffffff 60%, #f4f6ff 100%) !important;
+        border-color: var(--acp-sem-indigo-border) !important;
+    }
+
+    /* Card Cells — Clean Left-Aligned Compact 2-Column Tiles */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > th,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > td,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > th {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        align-items: flex-start !important;
+        gap: 0.1rem !important;
+        width: auto !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        padding: 0.28rem 0.42rem !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 8px !important;
+        background: rgba(248, 250, 252, 0.72) !important;
+        text-align: left !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+        line-height: 1.25 !important;
+        color: var(--acp-ink, #0b1526) !important;
+        overflow-wrap: break-word !important;
+        word-break: break-word !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td::before,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > th::before,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > td::before,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > th::before {
+        content: attr(data-label);
+        display: block !important;
+        font-size: 0.58rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.045em !important;
+        text-transform: uppercase !important;
+        color: #64748b !important;
+        line-height: 1.1 !important;
+        max-width: 100% !important;
+        flex: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        text-align: left !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td[data-label=""]::before {
+        display: none !important;
+    }
+
+    /* Hide redundant serial number (# / Sr) cell on mobile cards to keep cards ultra-clean */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td[data-label="#"],
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td[data-label="Sr"],
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td[data-label="Sr."],
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td[data-label="S.No"] {
+        display: none !important;
+    }
+
+    /* Primary Header Strip inside Card (Invoice / Name / Product) — Sleek Horizontal Bar */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-card-primary {
+        grid-column: 1 / -1 !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        gap: 0.5rem !important;
+        background: linear-gradient(90deg, #0d1b30 0%, #172d4d 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        border-radius: 9px !important;
+        padding: 0.42rem 0.65rem !important;
+        margin-bottom: 0.1rem !important;
+        font-weight: 800 !important;
+        font-size: 0.84rem !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-card-primary * {
+        color: #ffffff !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-card-primary::before {
+        color: #f0d98c !important;
+        font-size: 0.6rem !important;
+        margin-right: 0.4rem !important;
+    }
+
+    /* Semantic Colored Data Chips inside Mobile Cards (Side-by-Side 2-Col!) */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-positive:not(.acp-card-primary) {
+        background: var(--acp-sem-emerald-bg) !important;
+        border: 1px solid var(--acp-sem-emerald-border) !important;
+        color: var(--acp-sem-emerald-ink) !important;
+        font-weight: 800 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-negative:not(.acp-card-primary) {
+        background: var(--acp-sem-rose-bg) !important;
+        border: 1px solid var(--acp-sem-rose-border) !important;
+        color: var(--acp-sem-rose-ink) !important;
+        font-weight: 800 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-warning:not(.acp-card-primary) {
+        background: var(--acp-sem-amber-bg) !important;
+        border: 1px solid var(--acp-sem-amber-border) !important;
+        color: var(--acp-sem-amber-ink) !important;
+        font-weight: 700 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-total:not(.acp-card-primary) {
+        background: rgba(212, 175, 55, 0.13) !important;
+        border: 1px solid rgba(212, 175, 55, 0.42) !important;
+        color: #0b1526 !important;
+        font-weight: 800 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-id:not(.acp-card-primary) {
+        background: var(--acp-sem-indigo-bg) !important;
+        border: 1px solid var(--acp-sem-indigo-border) !important;
+        color: var(--acp-sem-indigo-ink) !important;
+        font-weight: 700 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-qty:not(.acp-card-primary) {
+        background: var(--acp-sem-sky-bg) !important;
+        border: 1px solid var(--acp-sem-sky-border) !important;
+        color: var(--acp-sem-sky-ink) !important;
+        font-weight: 700 !important;
+    }
+
+    /* Full-width cells (Description, Notes, Address) */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-full-cell:not(.acp-card-primary) {
+        grid-column: 1 / -1 !important;
+        background: rgba(248, 250, 252, 0.9) !important;
+        border: 1px dashed #dde3ec !important;
+    }
+
+    /* Touch-friendly Compact Actions Strip at Bottom of Card */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell {
+        grid-column: 1 / -1 !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        gap: 0.35rem !important;
+        width: 100% !important;
+        margin: 0.15rem 0 0 0 !important;
+        padding: 0.45rem 0 0 !important;
+        background: transparent !important;
+        border-top: 1px solid #ebe5d8 !important;
+        border-radius: 0 !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell::before,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell::before {
+        display: none !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell .btn,
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell a.btn {
+        flex: 0 1 auto !important;
+        min-height: 32px !important;
+        padding: 0.25rem 0.6rem !important;
+        font-size: 0.76rem !important;
+        border-radius: 8px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0.25rem !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell .btn-group {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 0.3rem !important;
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell .btn-group > .btn {
+        border-radius: 8px !important;
+        margin-left: 0 !important;
+    }
+
+    /* Empty Row */
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.responsive-empty-row {
+        display: block !important;
+        grid-column: 1 / -1 !important;
+        text-align: center !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.responsive-empty-row > td {
+        display: block !important;
+        text-align: center !important;
+        align-items: center !important;
+        background: transparent !important;
+    }
+
+    /* Mobile Summary Footer Card */
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot {
+        display: block !important;
+        width: 100% !important;
+        margin-top: 0.65rem !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.4rem !important;
+        background: linear-gradient(135deg, #0b1629 0%, #152845 100%) !important;
+        border: 1px solid rgba(212, 175, 55, 0.42) !important;
+        border-radius: 13px !important;
+        padding: 0.65rem 0.72rem !important;
+        box-shadow: 0 8px 20px -10px rgba(5, 10, 19, 0.45) !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr > td,
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr > th {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        border-radius: 8px !important;
+        padding: 0.34rem 0.5rem !important;
+        font-size: 0.78rem !important;
+        text-align: left !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr > td::before,
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr > th::before {
+        color: #f0d98c !important;
+        font-size: 0.58rem !important;
+        margin-bottom: 0.08rem;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr > td:empty,
+    #content table.table.responsive-card-table:not(.table-no-card) > tfoot > tr > th:empty {
+        display: none !important;
+    }
+
+    /* Compact DataTables Search & Length Bar on Mobile */
+    #content .dataTables_wrapper .row:first-child,
+    #content .dt-container .row:first-child {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.45rem !important;
+        margin: 0 0 0.65rem 0 !important;
+    }
+
+    #content .dataTables_wrapper .row:first-child > div,
+    #content .dt-container .row:first-child > div {
+        padding: 0 !important;
+        width: auto !important;
+        flex: 1 1 100% !important;
+    }
+
+    #content .dataTables_wrapper .dataTables_length,
+    #content .dt-container .dt-length {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.4rem !important;
+        font-size: 0.78rem !important;
+        margin-bottom: 0 !important;
+    }
+
+    #content .dataTables_wrapper .dataTables_length label,
+    #content .dt-container .dt-length label {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 0.4rem !important;
+        width: auto !important;
+        font-size: 0.76rem !important;
+        margin: 0 !important;
+    }
+
+    #content .dataTables_wrapper .dataTables_length select,
+    #content .dt-container .dt-length select {
+        width: auto !important;
+        min-width: 62px !important;
+        min-height: 34px !important;
+        padding: 0.2rem 0.5rem !important;
+        margin: 0 !important;
+        font-size: 0.8rem !important;
+        border-radius: 8px !important;
+    }
+
+    #content .dataTables_wrapper .dataTables_filter,
+    #content .dt-container .dt-search {
+        margin-bottom: 0 !important;
+        width: 100% !important;
+    }
+
+    #content .dataTables_wrapper .dataTables_filter label,
+    #content .dt-container .dt-search {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 0.45rem !important;
+        width: 100% !important;
+        font-size: 0.76rem !important;
+        margin: 0 !important;
+    }
+
+    #content .dataTables_wrapper .dataTables_filter input,
+    #content .dt-container .dt-search input {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 36px !important;
+        padding: 0.32rem 0.68rem !important;
+        margin: 0 !important;
+        font-size: 14px !important;
+        border-radius: 10px !important;
+    }
+
+    .pagination {
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 0.25rem !important;
+    }
+}
+
+/* ==========================================================================
+   4. PHONE-FIRST NATIVE APP POLISH (<= 767.98px)
+   ========================================================================== */
+@media screen and (max-width: 767.98px) {
+    /* Native Bottom-Sheet Style Modals */
+    .modal-dialog:not(.modal-dialog-centered) {
+        margin: 0 !important;
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 92dvh !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+    }
+
+    .modal-dialog:not(.modal-dialog-centered) .modal-content {
+        border-radius: 20px 20px 0 0 !important;
+        max-height: 92dvh !important;
+        border-bottom: 0 !important;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        box-shadow: 0 -12px 40px rgba(5, 10, 19, 0.32) !important;
+    }
+
+    .modal-dialog:not(.modal-dialog-centered) .modal-header {
+        position: relative;
+        padding-top: 1.15rem !important;
+    }
+
+    .modal-dialog:not(.modal-dialog-centered) .modal-header::before {
+        content: '';
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 38px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(100, 116, 139, 0.35);
+    }
+
+    /* Compact Touch-Ready Forms & Filter Bars */
+    .form-label {
+        font-size: 0.74rem !important;
+        margin-bottom: 0.2rem !important;
+    }
+
+    .form-control,
+    .form-select {
+        min-height: 42px !important;
+        font-size: 16px !important; /* Prevents iOS auto-zoom */
+        padding: 0.45rem 0.7rem !important;
+        border-radius: 10px !important;
+    }
+
+    .form-control-sm,
+    .form-select-sm {
+        min-height: 38px !important;
+        font-size: 15px !important;
+        border-radius: 9px !important;
+    }
+
+    /* Compact Mobile Nav Tabs (scrollable pill strip without page overflow) */
+    #content .nav-tabs,
+    #content .nav-pills {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 0.35rem;
+        padding-bottom: 2px;
+        max-width: 100%;
+    }
+
+    #content .nav-tabs::-webkit-scrollbar,
+    #content .nav-pills::-webkit-scrollbar {
+        display: none;
+    }
+
+    #content .nav-tabs .nav-link,
+    #content .nav-pills .nav-link {
+        white-space: nowrap !important;
+        flex: 0 0 auto;
+        font-size: 0.8rem !important;
+        padding: 0.48rem 0.78rem !important;
+    }
+
+    /* KPI / Stat Cards: 2-Column Mobile Grid Polish */
+    #content .stat-card-v2 .card-body,
+    #content .kpi-card .card-body {
+        padding: 0.7rem 0.75rem !important;
+    }
+
+    #content .stat-card-amount {
+        font-size: clamp(0.95rem, 4vw, 1.2rem) !important;
+    }
+
+    /* Form Line-Item Tables (Purchases, GRN, Products, Returns) */
+    table.responsive-card-table input.form-control,
+    table.responsive-card-table select.form-select {
+        width: 100% !important;
+        min-height: 38px !important;
+        font-size: 15px !important;
+    }
+}
+
+@media screen and (max-width: 575.98px) {
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 0.55rem !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        padding: 0.55rem 0.62rem !important;
+        gap: 0.28rem 0.4rem !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td,
+    #content table.datatable.responsive-card-table:not(.table-no-card) > tbody > tr > td {
+        font-size: 0.76rem !important;
+        padding: 0.26rem 0.38rem !important;
+    }
+
+    #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-card-primary {
+        font-size: 0.82rem !important;
+        padding: 0.38rem 0.55rem !important;
+    }
+
+    /* Cashbook cards on small phones */
+    #content table.table.cashbook-register-table:not(.table-no-card) > tbody > tr:not(.cashbook-empty-row) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        border-radius: 13px !important;
+        border-left: 4px solid #1b3050 !important;
+        padding: 0.6rem 0.68rem !important;
+    }
+}
+
+/* ==========================================================================
+   4A. GLOBAL SPECIAL TABLES (DETAIL KV, COMPACT STATEMENT, FORM LINE-ITEMS,
+       DASHBOARD TABLE-CUSTOM, CASHBOOK, FILTER GRIDS & KPI CARDS)
+   ========================================================================== */
+@media screen and (max-width: 991.98px) {
+    /* Dashboard .table-custom & Products table: exact same compact 2-col card parity */
+    #content table.table-custom.responsive-card-table:not(.table-no-card) > tbody > tr,
+    #content table.products-index-table.responsive-card-table:not(.table-no-card) > tbody > tr {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.3rem 0.42rem !important;
+        padding: 0.58rem 0.65rem !important;
+    }
+
+    #content table.table-custom.responsive-card-table:not(.table-no-card) > tbody > tr > td,
+    #content table.products-index-table.responsive-card-table:not(.table-no-card) > tbody > tr > td {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        text-align: left !important;
+        width: auto !important;
+        min-height: 0 !important;
+    }
+
+    /* Cashbook Register: beat legacy app.css single-column rules */
+    #content table.table.cashbook-register-table:not(.table-no-card) {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    #content table.table.cashbook-register-table:not(.table-no-card) > thead {
+        display: none !important;
+    }
+
+    #content table.table.cashbook-register-table:not(.table-no-card) > tbody {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 0.55rem !important;
+    }
+
+    #content table.table.cashbook-register-table:not(.table-no-card) > tbody > tr:not(.cashbook-empty-row) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.25rem 0.45rem !important;
+        padding: 0.6rem 0.68rem !important;
+        background: #ffffff !important;
+        border: 1px solid #e6dfd0 !important;
+        border-left: 4px solid #1b3050 !important;
+        border-radius: 13px !important;
+        box-shadow: 0 3px 10px -4px rgba(11, 21, 38, 0.08) !important;
+    }
+
+    #content table.table.cashbook-register-table:not(.table-no-card) > tbody > tr:not(.cashbook-empty-row) > td {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        text-align: left !important;
+        width: auto !important;
+        min-height: 0 !important;
+        padding: 0.24rem 0.36rem !important;
+        border: 0 !important;
+        font-size: 0.76rem !important;
+    }
+
+    #content table.table.cashbook-register-table:not(.table-no-card) > tbody > tr:not(.cashbook-empty-row) > td::before {
+        font-size: 0.57rem !important;
+        color: #64748b !important;
+        padding-right: 0 !important;
+        max-width: 100% !important;
+    }
+
+    /* Key-Value Detail Tables (sales/show, purchases/show, customers/show, suppliers/show, bilties/show) */
+    #content table.table.acp-kv-table:not(.table-no-card) {
+        display: table !important;
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+    }
+
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody {
+        display: table-row-group !important;
+    }
+
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr {
+        display: table-row !important;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr > th,
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr > td {
+        display: table-cell !important;
+        width: auto !important;
+        min-height: 0 !important;
+        padding: 0.42rem 0.35rem !important;
+        border-bottom: 1px solid #ece7db !important;
+        font-size: 0.8rem !important;
+        vertical-align: middle !important;
+        background: transparent !important;
+    }
+
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr > th {
+        width: 42% !important;
+        color: #64748b !important;
+        font-weight: 700 !important;
+        text-align: left !important;
+    }
+
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr > td {
+        text-align: right !important;
+        color: var(--acp-ink, #0b1526) !important;
+        font-weight: 600 !important;
+    }
+
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr > td::before,
+    #content table.table.acp-kv-table:not(.table-no-card) > tbody > tr > th::before {
+        display: none !important;
+    }
+
+    /* Compact Non-Card Statement Tables (e.g., Profit & Loss Statement) */
+    #content table.table.acp-compact-table {
+        display: table !important;
+        width: 100% !important;
+        table-layout: auto !important;
+    }
+
+    #content table.table.acp-compact-table > thead {
+        display: table-header-group !important;
+    }
+
+    #content table.table.acp-compact-table > tbody {
+        display: table-row-group !important;
+    }
+
+    #content table.table.acp-compact-table > tbody > tr {
+        display: table-row !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+    }
+
+    #content table.table.acp-compact-table > tbody > tr > td,
+    #content table.table.acp-compact-table > tbody > tr > th {
+        display: table-cell !important;
+        width: auto !important;
+        padding: 0.45rem 0.5rem !important;
+        font-size: 0.78rem !important;
+    }
+
+    #content table.table.acp-compact-table > tbody > tr > td::before {
+        display: none !important;
+    }
+
+    /* Editable Line-Item Form Tables (Purchases, GRN, Products Variants, Returns, Bilties) */
+    #content table.table.acp-form-table:not(.table-no-card) > tbody > tr > td.acp-card-primary {
+        background: rgba(13, 27, 48, 0.06) !important;
+        color: var(--acp-ink, #0b1526) !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        border: 1px solid #d9d2c0 !important;
+    }
+
+    #content table.table.acp-form-table:not(.table-no-card) > tbody > tr > td.acp-card-primary * {
+        color: var(--acp-ink, #0b1526) !important;
+    }
+
+    #content table.table.acp-form-table:not(.table-no-card) > tbody > tr > td.acp-card-primary::before {
+        color: #475569 !important;
+    }
+
+    #content table.table.acp-form-table:not(.table-no-card) > tbody > tr > td {
+        align-items: stretch !important;
+    }
+}
+
+@media screen and (max-width: 767.98px) {
+    /* Compact 2-Column Mobile Filter Bars (Reports, Finance, Ledgers, Index Filters) */
+    #content .card-body > form.row > .col-md-2,
+    #content .card-body > form.row > .col-md-3,
+    #content .card-body > form.row > .col-lg-2,
+    #content .card-body > form.row > .col-lg-3 {
+        flex: 0 0 50% !important;
+        max-width: 50% !important;
+    }
+
+    #content .card-body > form.row > .col-md-2:has(button[type="submit"]),
+    #content .card-body > form.row > .col-md-3:has(button[type="submit"]),
+    #content .card-body > form.row > .col-lg-2:has(button[type="submit"]),
+    #content .card-body > form.row > .col-lg-3:has(button[type="submit"]) {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Compact 2-Column KPI / Summary Cards on Reports & Finance Dashboards */
+    #content .row > .col-md-3:has(> .card),
+    #content .row > .col-xl-3:has(> .card),
+    #content .row > .col-lg-3:has(> .card),
+    #content .row > .col-sm-6:has(> .stat-card-v2) {
+        flex: 0 0 50% !important;
+        max-width: 50% !important;
+    }
+
+    #content .row > .col-md-3:has(> .card) .card-body,
+    #content .row > .col-xl-3:has(> .card) .card-body,
+    #content .row > .col-lg-3:has(> .card) .card-body,
+    #content .row > .col-sm-6:has(> .stat-card-v2) .card-body {
+        padding: 0.65rem 0.68rem !important;
+    }
+
+    #content .row > .col-md-3:has(> .card) h3,
+    #content .row > .col-md-3:has(> .card) h4,
+    #content .row > .col-xl-3:has(> .card) h3,
+    #content .row > .col-xl-3:has(> .card) h4 {
+        font-size: clamp(0.92rem, 3.8vw, 1.15rem) !important;
+    }
+
+    /* ======================================================================
+       ULTRA-PREMIUM MOBILE KPI & GRADIENT CARDS (ZERO CLIPPING, COMPACT APP FEEL)
+       ====================================================================== */
+    #content .dash-hero {
+        padding: 0.9rem 0.95rem !important;
+        border-radius: 15px !important;
+        margin-bottom: 0.9rem !important;
+    }
+
+    #content .dash-hero h3 {
+        font-size: 1.08rem !important;
+        line-height: 1.25 !important;
+    }
+
+    #content .dash-hero p {
+        font-size: 0.74rem !important;
+        line-height: 1.35 !important;
+    }
+
+    #content .dash-hero .d-flex.flex-wrap {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.45rem !important;
+        width: 100% !important;
+    }
+
+    #content .dash-hero .quick-action-btn {
+        width: 100% !important;
+        justify-content: center !important;
+        padding: 0.48rem 0.5rem !important;
+        min-height: 38px !important;
+        font-size: 0.74rem !important;
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        white-space: nowrap !important;
+    }
+
+    /* Stat Card v2 & Gradient Cards */
+    #content .stat-card-v2 {
+        border-radius: 14px !important;
+        box-shadow: 0 6px 18px -8px rgba(11, 21, 38, 0.22) !important;
+    }
+
+    #content .stat-card-v2[class*="bg-gradient-"] {
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    }
+
+    #content .stat-card-v2 .card-body {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        gap: 0.48rem !important;
+        padding: 0.68rem 0.7rem !important;
+        overflow: hidden !important;
+    }
+
+    /* Top Label + Pill Row inside Card: Clean vertical stack, zero overlap */
+    #content .stat-card-v2 .card-body > div:first-child > .d-flex.justify-content-between:first-child {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 0.22rem !important;
+        margin-bottom: 0.3rem !important;
+    }
+
+    #content .stat-card-kpi-label,
+    #content .stat-card-title {
+        font-size: 0.63rem !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.04em !important;
+        line-height: 1.2 !important;
+        text-transform: uppercase !important;
+        white-space: normal !important;
+        display: block !important;
+    }
+
+    #content .stat-card-pill {
+        font-size: 0.58rem !important;
+        font-weight: 700 !important;
+        padding: 0.14rem 0.46rem !important;
+        border-radius: 999px !important;
+        line-height: 1.2 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+    }
+
+    /* Amount Row: Crisp, Bold, Never Clipped */
+    #content .stat-card-amount-lg,
+    #content .stat-card-amount {
+        font-size: clamp(1rem, 4.3vw, 1.25rem) !important;
+        font-weight: 800 !important;
+        line-height: 1.18 !important;
+        letter-spacing: -0.02em !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        word-break: break-word !important;
+    }
+
+    #content .stat-card-v2 .acp-spark {
+        width: 38px !important;
+        height: 16px !important;
+        flex-shrink: 0 !important;
+    }
+
+    /* Subtitle & Trend Lines: Wrap cleanly — NEVER cut off at right edge */
+    #content .stat-card-v2 .stat-card-sub,
+    #content .stat-card-v2 .text-truncate,
+    #content .stat-card-v2 .meta-item {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        font-size: 0.67rem !important;
+        line-height: 1.28 !important;
+        word-break: break-word !important;
+    }
+
+    #content .stat-card-v2 .acp-trend {
+        font-size: 0.62rem !important;
+        padding: 1px 6px !important;
+        flex-shrink: 0 !important;
+    }
+
+    #content .stat-card-v2 .d-flex.align-items-center.gap-1 {
+        flex-wrap: wrap !important;
+        row-gap: 0.18rem !important;
+    }
+
+    /* Dark/Gradient Card Footer: Clean 2-Line Stack with Full-Width Sleek Action Pill */
+    #content .stat-card-footer-dark {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.35rem !important;
+        margin-top: auto !important;
+        padding-top: 0.45rem !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+        font-size: 0.66rem !important;
+    }
+
+    #content .stat-card-footer-dark > span {
+        display: block !important;
+        width: 100% !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        line-height: 1.25 !important;
+        font-size: 0.66rem !important;
+    }
+
+    #content .stat-card-footer-dark > a,
+    #content .stat-card-footer-dark > button,
+    #content .stat-card-footer-dark .btn,
+    #content .stat-card-footer-dark .btn-sm {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0.25rem !important;
+        width: 100% !important;
+        min-height: 28px !important;
+        height: auto !important;
+        padding: 0.26rem 0.5rem !important;
+        font-size: 0.69rem !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        border-radius: 8px !important;
+        white-space: nowrap !important;
+    }
+
+    #content .stat-card-footer-dark > a:not(.btn) {
+        background: rgba(255, 255, 255, 0.16) !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        color: #ffffff !important;
+    }
+
+    /* Generic Report / Finance Summary Cards (.card.bg-*, .card.border-*) */
+    #content .card .text-truncate {
+        max-width: 100%;
+    }
+
+    #content .card .card-body .btn-sm {
+        max-width: 100%;
+    }
+
+    /* ======================================================================
+       GLOBAL COMPACT NUMERIC / QTY INPUTS & POS PRODUCT MODAL FIX
+       Removes excess horizontal padding & spin arrows that hide numbers
+       ====================================================================== */
+    /* Hide browser number spinners in narrow mobile inputs everywhere */
+    .input-group input[type="number"]::-webkit-inner-spin-button,
+    .input-group input[type="number"]::-webkit-outer-spin-button,
+    .modal input[type="number"]::-webkit-inner-spin-button,
+    .modal input[type="number"]::-webkit-outer-spin-button,
+    table.table input[type="number"]::-webkit-inner-spin-button,
+    table.table input[type="number"]::-webkit-outer-spin-button,
+    .cart-line-edit input[type="number"]::-webkit-inner-spin-button,
+    .cart-line-edit input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none !important;
+        margin: 0 !important;
+    }
+
+    .input-group input[type="number"],
+    .modal input[type="number"],
+    table.table input[type="number"],
+    .cart-line-edit input[type="number"] {
+        -moz-appearance: textfield !important;
+        appearance: textfield !important;
+    }
+
+    /* Tight horizontal padding inside input-groups & table/cart numeric inputs */
+    .input-group > input.form-control[type="number"],
+    .input-group > .form-control.text-center,
+    .cart-line-edit input.form-control,
+    table.table input.form-control[type="number"] {
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+        min-width: 2.2rem !important;
+    }
+
+    .input-group > .btn,
+    .input-group > .input-group-text {
+        padding-left: 0.45rem !important;
+        padding-right: 0.45rem !important;
+        min-height: 38px !important;
+    }
+
+    /* POS Product Qty Modal (#productQtyModal) — Crisp, Proportional Mobile Layout */
+    #productQtyModal .modal-header {
+        background: linear-gradient(135deg, #0b1629 0%, #162c4d 100%) !important;
+        color: #ffffff !important;
+        border-bottom: 2px solid rgba(212, 175, 55, 0.45) !important;
+    }
+
+    #productQtyModal .modal-header .modal-title,
+    #productQtyModal .modal-header i {
+        color: #ffffff !important;
+    }
+
+    #productQtyModal .modal-header #modalProdBarcode {
+        color: #f0d98c !important;
+    }
+
+    #productQtyModal #modalQtyInput {
+        padding: 0.2rem 0.15rem !important;
+        min-width: 2.4rem !important;
+        font-size: 1rem !important;
+        min-height: 38px !important;
+    }
+
+    #productQtyModal #modalPriceInput,
+    #productQtyModal #modalDiscountInput {
+        padding: 0.25rem 0.45rem !important;
+        font-size: 0.95rem !important;
+        min-height: 38px !important;
+    }
+
+    #productQtyModal .input-group-sm > .btn,
+    #productQtyModal .input-group-sm > .input-group-text {
+        padding: 0.2rem 0.42rem !important;
+        min-height: 38px !important;
+        font-size: 0.82rem !important;
+    }
+
+    #productQtyModal #modalQuickAddButtons {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 0.28rem !important;
+    }
+
+    #productQtyModal #modalQuickAddButtons .btn {
+        min-height: 30px !important;
+        height: 30px !important;
+        padding: 0 !important;
+        font-size: 0.76rem !important;
+        font-weight: 700 !important;
+        border-radius: 7px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    /* Lift AI Chat FAB above Mobile POS Floating Cart Bar so it never overlaps View Cart */
+    body.is-pos-page #aiChatWidget {
+        bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    body.is-pos-page #aiChatPanel {
+        bottom: calc(144px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Keep POS compact cart inputs slim on mobile too */
+    #content .acp-cart-price-input,
+    #content .acp-cart-qty-input {
+        min-height: 28px !important;
+        height: 28px !important;
+        padding: 0 3px !important;
+        font-size: 14px !important;
+    }
+
+    #content .acp-cart-price-input {
+        width: 76px !important;
+    }
+
+    #content .acp-cart-qty-input {
+        width: 54px !important;
+    }
+
+    /* ======================================================================
+       NATIVE MOBILE APP SHELL LOOK & FEEL (ZERO DESKTOP FEEL)
+       ====================================================================== */
+    body {
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior-y: contain;
+    }
+
+    /* Hide desktop breadcrumb trail on phones so screen opens straight into app content */
+    #content .acp-breadcrumb,
+    #content nav[aria-label="breadcrumb"] {
+        display: none !important;
+    }
+
+    /* Sleek App-Style Press Feedback on Interactive Cards & Buttons */
+    #content .stat-card-v2:active,
+    #content .pos-product-card:active,
+    #content .btn:active {
+        transform: scale(0.975);
+        transition: transform 0.1s ease;
+    }
+
+    /* Elevated Native App Bottom Tab Bar with Highlighted Gold POS Pill */
+    .acp-mobile-bottom-nav {
+        border-top-left-radius: 18px;
+        border-top-right-radius: 18px;
+        background: rgba(7, 14, 27, 0.97) !important;
+        border-top: 1px solid rgba(212, 175, 55, 0.34) !important;
+        box-shadow: 0 -10px 30px rgba(5, 10, 19, 0.35) !important;
+    }
+
+    .acp-mobile-bottom-nav a[href*="/sales/pos"] {
+        background: linear-gradient(135deg, rgba(236, 210, 127, 0.20) 0%, rgba(212, 175, 55, 0.10) 100%);
+        color: #f4e4ae !important;
+        border: 1px solid rgba(212, 175, 55, 0.35);
+    }
+
+    /* Sidebar Install App Highlight Link */
+    #sidebar .acp-sidebar-install-link {
+        background: linear-gradient(90deg, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.06) 100%) !important;
+        border-left: 3px solid #d4af37 !important;
+        color: #f4e4ae !important;
+        font-weight: 700 !important;
+    }
+}
+
+/* ==========================================================================
+   4C. NATIVE PWA INSTALL APP BANNER (ADD TO HOME SCREEN — ZERO APK)
+   ========================================================================== */
+.acp-install-banner {
+    display: none;
+}
+
+@media screen and (max-width: 991.98px) {
+    .acp-install-banner {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        top: calc(58px + env(safe-area-inset-top, 0px));
+        bottom: auto;
+        z-index: 1042;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.55rem;
+        padding: 0.52rem 0.68rem;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #07101f 0%, #132542 100%);
+        border: 1px solid rgba(212, 175, 55, 0.48);
+        box-shadow: 0 12px 28px -8px rgba(5, 10, 19, 0.65);
+        color: #ffffff;
+        transform: translateY(-140%);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .acp-install-banner.is-visible {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    body.is-pos-page .acp-install-banner {
+        display: none !important;
+    }
+
+    body.sidebar-open .acp-install-banner {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .acp-install-banner-left {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+    }
+
+    .acp-install-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #ecd27f 0%, #d4af37 55%, #b8912a 100%);
+        color: #050a13;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        flex-shrink: 0;
+        box-shadow: 0 4px 12px -3px rgba(212, 175, 55, 0.6);
+    }
+
+    .acp-install-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .acp-install-text strong {
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #ffffff;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .acp-install-text span {
+        font-size: 0.66rem;
+        color: rgba(244, 228, 174, 0.86);
+        line-height: 1.2;
+    }
+
+    .acp-install-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex-shrink: 0;
+    }
+
+    .acp-install-cta {
+        background: linear-gradient(135deg, #ecd27f 0%, #d4af37 55%, #b8912a 100%);
+        color: #050a13;
+        border: 0;
+        border-radius: 9px;
+        padding: 0.38rem 0.72rem;
+        font-size: 0.74rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.28rem;
+        white-space: nowrap;
+    }
+
+    .acp-install-close {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.8);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.72rem;
+    }
+}
+
+/* Hide install banner completely when running in Installed Standalone App Mode */
+@media (display-mode: standalone) {
+    .acp-install-banner,
+    [data-acp-install-btn] {
+        display: none !important;
+    }
+}
+
+/* ==========================================================================
+   4B. MOBILE POS NATIVE FLOATING CART BAR & PRODUCT TILES
+   ========================================================================== */
+.acp-mobile-pos-bar {
+    display: none;
+}
+
+@media screen and (max-width: 991.98px) {
+    .acp-mobile-pos-bar {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        z-index: 1040;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #07101f 0%, #12233d 100%);
+        border: 1px solid rgba(212, 175, 55, 0.45);
+        color: #ffffff;
+        box-shadow: 0 14px 34px -8px rgba(5, 10, 19, 0.65);
+        transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .acp-mobile-pos-bar.acp-hidden {
+        transform: translateY(120%);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .acp-mobile-pos-bar .acp-pos-bar-meta {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .acp-mobile-pos-bar .acp-pos-bar-count {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #f0d98c;
+    }
+
+    .acp-mobile-pos-bar .acp-pos-bar-total {
+        font-size: 1rem;
+        font-weight: 800;
+        color: #ffffff;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .acp-mobile-pos-bar .acp-pos-bar-btn {
+        background: linear-gradient(135deg, #ecd27f 0%, #d4af37 55%, #b8912a 100%);
+        color: #050a13;
+        border: 0;
+        border-radius: 11px;
+        padding: 0.5rem 0.95rem;
+        font-size: 0.82rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+        box-shadow: 0 6px 14px -4px rgba(212, 175, 55, 0.55);
+    }
+
+    /* Extra bottom padding on POS page so floating bar never overlaps last card */
+    .pos-container {
+        padding-bottom: 72px;
+    }
+
+    /* Clean Cashbook semantic cells on mobile */
+    table.cashbook-register-table > tbody > tr.acp-row-success {
+        border-left-color: var(--acp-sem-emerald) !important;
+        background: linear-gradient(135deg, #ffffff 0%, #f3fcf8 100%) !important;
+    }
+
+    table.cashbook-register-table > tbody > tr.acp-row-danger {
+        border-left-color: var(--acp-sem-rose) !important;
+        background: linear-gradient(135deg, #ffffff 0%, #fff5f6 100%) !important;
+    }
+
+    table.cashbook-register-table > tbody > tr > td.acp-cell-positive {
+        background: var(--acp-sem-emerald-bg) !important;
+        border: 1px solid var(--acp-sem-emerald-border) !important;
+        border-radius: 8px !important;
+        padding: 0.25rem 0.42rem !important;
+        color: var(--acp-sem-emerald-ink) !important;
+    }
+
+    table.cashbook-register-table > tbody > tr > td.acp-cell-negative {
+        background: var(--acp-sem-rose-bg) !important;
+        border: 1px solid var(--acp-sem-rose-border) !important;
+        border-radius: 8px !important;
+        padding: 0.25rem 0.42rem !important;
+        color: var(--acp-sem-rose-ink) !important;
+    }
+
+    table.cashbook-register-table > tbody > tr > td.acp-cell-total {
+        background: rgba(11, 22, 41, 0.06) !important;
+        border: 1px solid rgba(212, 175, 55, 0.35) !important;
+        border-radius: 8px !important;
+        padding: 0.25rem 0.42rem !important;
+        font-weight: 800 !important;
+    }
+}
+
+/* ==========================================================================
+   5. FULL DARK MODE PARITY
+   ========================================================================== */
+html[data-theme="dark"] {
+    --acp-table-head-bg: linear-gradient(135deg, #060d19 0%, #0f1f38 100%);
+    --acp-table-head-text: #f1f5f9;
+    --acp-table-zebra: rgba(255, 255, 255, 0.025);
+    --acp-table-hover: rgba(212, 175, 55, 0.11);
+    --acp-table-foot-bg: linear-gradient(180deg, #101f37 0%, #0b1629 100%);
+
+    --acp-sem-emerald-ink: #6ee7b7;
+    --acp-sem-emerald-bg: rgba(16, 185, 129, 0.14);
+    --acp-sem-emerald-border: rgba(16, 185, 129, 0.32);
+
+    --acp-sem-rose-ink: #fda4af;
+    --acp-sem-rose-bg: rgba(244, 63, 94, 0.14);
+    --acp-sem-rose-border: rgba(244, 63, 94, 0.32);
+
+    --acp-sem-amber-ink: #fcd34d;
+    --acp-sem-amber-bg: rgba(245, 158, 11, 0.15);
+    --acp-sem-amber-border: rgba(245, 158, 11, 0.34);
+
+    --acp-sem-indigo-ink: #a5b4fc;
+    --acp-sem-indigo-bg: rgba(99, 102, 241, 0.16);
+    --acp-sem-indigo-border: rgba(99, 102, 241, 0.32);
+
+    --acp-sem-sky-ink: #7dd3fc;
+    --acp-sem-sky-bg: rgba(14, 165, 233, 0.15);
+    --acp-sem-sky-border: rgba(14, 165, 233, 0.32);
+}
+
+html[data-theme="dark"] .table-responsive {
+    background: #0d192b;
+    border-color: rgba(212, 175, 55, 0.16);
+}
+
+html[data-theme="dark"] #content table.table > tbody > tr > td {
+    border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+    color: #e2e8f0;
+}
+
+html[data-theme="dark"] #content table.table td.acp-cell-total {
+    color: #f8fafc !important;
+    background-color: rgba(212, 175, 55, 0.11);
+}
+
+html[data-theme="dark"] #content table.table > tfoot > tr > td,
+html[data-theme="dark"] #content table.table > tfoot > tr > th {
+    color: #f8fafc !important;
+    border-top-color: rgba(212, 175, 55, 0.4) !important;
+}
+
+@media screen and (max-width: 991.98px) {
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr {
+        background: #0f1d33 !important;
+        border-color: rgba(255, 255, 255, 0.10) !important;
+        border-left-color: #d4af37 !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-success,
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-success {
+        background: linear-gradient(145deg, #0f1d33 55%, #0d2622 100%) !important;
+        border-left-color: #10b981 !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-danger,
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-danger {
+        background: linear-gradient(145deg, #0f1d33 55%, #2a131c 100%) !important;
+        border-left-color: #f43f5e !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.acp-row-warning,
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr.table-warning {
+        background: linear-gradient(145deg, #0f1d33 55%, #261e0f 100%) !important;
+        border-left-color: #f59e0b !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td {
+        background: rgba(255, 255, 255, 0.04) !important;
+        color: #e2e8f0 !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td::before {
+        color: #94a3b8 !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-card-primary {
+        background: linear-gradient(90deg, #162a47 0%, #1e3a5f 100%) !important;
+        color: #f8fafc !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.acp-cell-total:not(.acp-card-primary) {
+        background: rgba(212, 175, 55, 0.16) !important;
+        color: #f8fafc !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-full-cell:not(.acp-card-primary) {
+        background: rgba(255, 255, 255, 0.03) !important;
+        border-color: rgba(255, 255, 255, 0.10) !important;
+    }
+
+    html[data-theme="dark"] #content table.table.responsive-card-table:not(.table-no-card) > tbody > tr > td.responsive-actions-cell {
+        background: transparent !important;
+        border-top-color: rgba(255, 255, 255, 0.10) !important;
+    }
+}
+
+/* ==========================================================================
+   6. PRINT SAFETY (NEVER AFFECT INVOICES / REPORTS PRINT)
+   ========================================================================== */
+@media print {
+    html, body {
+        overflow: visible !important;
+    }
+    #content table.table > thead > tr > th {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border-bottom: 2px solid #334155 !important;
+    }
+    .acp-mobile-bottom-nav,
+    .acp-mobile-pos-bar {
+        display: none !important;
+    }
+    table.responsive-card-table,
+    table.responsive-card-table > thead,
+    table.responsive-card-table > tbody,
+    table.responsive-card-table > tfoot,
+    table.responsive-card-table > tbody > tr,
+    table.responsive-card-table > tbody > tr > td,
+    table.responsive-card-table > tfoot > tr,
+    table.responsive-card-table > tfoot > tr > td {
+        display: revert !important;
+        background: transparent !important;
+        border-left: revert !important;
+        box-shadow: none !important;
+    }
+}

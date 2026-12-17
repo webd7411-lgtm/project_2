@@ -256,7 +256,7 @@
                                 <td class="text-center text-muted small">
                                     {{ number_format($product->quantity) }}
                                 </td>
-                                <td class="text-end small">Rs. {{ number_format($product->purchase_price, 2) }}</td>
+                                <td class="text-end small">Rs. {{ number_format($product->lastPurchaseCostPerUnit(), 2) }}</td>
                                 <td class="text-end fw-semibold small">Rs. {{ number_format($valuation, 2) }}</td>
                                 <td class="text-center">
                                     @if($whStock <= 0)

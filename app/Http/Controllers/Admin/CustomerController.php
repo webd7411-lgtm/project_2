@@ -23,7 +23,7 @@ class CustomerController extends Controller
     }
     public function index()
     {
-        $customers = Customer::withCount('sales')->latest()->get();
+        $customers = Customer::withCount('sales')->whereNull('deleted_at')->latest()->get();
         return view('customers.index', compact('customers'));
     }
 
@@ -52,6 +52,7 @@ class CustomerController extends Controller
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
+                'id' => $customer->id,
                 'message' => 'Customer created successfully.',
                 'customer' => $customer,
             ]);
@@ -77,7 +78,6 @@ class CustomerController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string',
-            'balance' => 'nullable|numeric|min:0',
             'credit_allowed' => 'nullable',
             'credit_limit' => 'nullable|numeric|min:0',
         ]);
@@ -96,18 +96,38 @@ class CustomerController extends Controller
         $hasBalance = abs((float)$customer->balance) > 0.001;
 
         if ($hasSales || $hasPayments || $hasFinance || $hasBalance) {
-            $reasons = [];
-            if ($hasSales) $reasons[] = 'Sales invoices mojood hain';
-            if ($hasPayments) $reasons[] = 'Payment recovery records hain';
-            if ($hasFinance) $reasons[] = 'Finance transactions mojood hain';
-            if ($hasBalance) $reasons[] = 'Baqaya Balance mojood hai (Rs. ' . number_format($customer->balance, 2) . ')';
+            // Deactivate instead of delete when there is ledger / balance
+            $customer->update(['is_active' => false]);
 
             return redirect()->route('admin.customers.index')
-                ->with('error', "Customer '{$customer->name}' delete nahi ho sakta kyunke iska ledger / record connect hai: " . implode(', ', $reasons) . ".");
+                ->with('info', "Customer '{$customer->name}' delete nahi kiya gaya kyunke iska ledger / record connect hai. Isay unactive (deactivate) kar diya gaya hai.");
         }
 
         $customer->delete();
-        return redirect()->route('admin.customers.index')->with('success', "Customer '{$customer->name}' kamiyabi se delete ho gaya.");
+
+        return redirect()->route('admin.customers.index')
+            ->with('success', "Customer '{$customer->name}' kamiyabi se delete ho gaya (soft delete).");
+    }
+
+    /**
+     * Display soft-deleted customers.
+     */
+    public function deleted()
+    {
+        $customers = Customer::withCount('sales')->onlyTrashed()->get();
+        return view('customers.deleted', compact('customers'));
+    }
+
+    /**
+     * Restore a soft-deleted customer.
+     */
+    public function restore(Customer $customer)
+    {
+        $customer->restore();
+        $customer->update(['is_active' => true]);
+
+        return redirect()->route('admin.customers.deleted')
+            ->with('success', "Customer '{$customer->name}' restore kar diya gaya.");
     }
 
     public function addPayment(Request $request, Customer $customer)

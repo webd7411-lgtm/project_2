@@ -45,18 +45,22 @@ class DashboardController extends Controller
         $totalCustomers = Customer::count();
 
         // Today's Profit (Revenue - Cost Of Goods Sold)
-        $todayItems = DB::table('sale_items')
+        $todayRows = DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sale_items.product_id', '=', 'products.id')
             ->whereDate('sales.sale_date', $today)
             ->where('sales.is_held', false)
-            ->select(
-                DB::raw('SUM(sale_items.total) as revenue'),
-                DB::raw('SUM(sale_items.quantity * products.purchase_price) as cogs')
-            )
-            ->first();
+            ->select('sale_items.total', 'sale_items.quantity', 'sale_items.variant_id', 'sale_items.product_id')
+            ->get();
 
-        $todayProfit = ($todayItems->revenue ?? 0) - ($todayItems->cogs ?? 0);
+        $todayRevenue = 0.0;
+        $todayCogs = 0.0;
+        foreach ($todayRows as $row) {
+            $todayRevenue += (float) $row->total;
+            $unitCost = Product::lastPurchaseCostFor((int) $row->product_id, $row->variant_id ? (int) $row->variant_id : null);
+            $todayCogs += ((float) $row->quantity) * $unitCost;
+        }
+
+        $todayProfit = $todayRevenue - $todayCogs;
 
         // Recent Sales (last 10)
         $recentSales = Sale::with('customer')

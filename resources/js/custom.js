@@ -223,4 +223,167 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Re-check table labels on resize
     window.addEventListener('resize', initResponsiveTables);
+
+    // ========================================================================
+    // 1. NUMBER COMMA FORMATTING SYSTEM (Auto-format 1000 → 1,000 everywhere)
+    // ========================================================================
+
+    // Format a number with commas
+    function formatNumber(num) {
+        if (num === '' || num === null || num === undefined) return '';
+        var n = String(num).replace(/[^0-9.-]/g, '');
+        var parts = n.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return parts.join('.');
+    }
+
+    // Remove commas from a formatted number string
+    function unformatNumber(str) {
+        if (str === '' || str === null || str === undefined) return '';
+        return String(str).replace(/,/g, '');
+    }
+
+    // Auto-format number inputs on typing
+    function initNumberInputs() {
+        document.querySelectorAll('input[type="number"], input[data-number], input.auto-number, input[name*="price"], input[name*="amount"], input[name*="balance"], input[name*="total"], input[name*="discount"], input[name*="tax"], input[name*="paid"], input[name*="due"], input[name*="quantity"], input[name*="qty"], input[name*="opening_balance"], input[name*="credit_limit"], input[name*="weight"]').forEach(function (input) {
+            // Skip if already initialized
+            if (input.classList.contains('number-init')) return;
+            input.classList.add('number-init');
+
+            // On focus: remove commas for easy editing
+            input.addEventListener('focus', function () {
+                this.value = unformatNumber(this.value);
+            });
+
+            // On input: add commas while typing
+            input.addEventListener('input', function () {
+                var val = this.value;
+                // Allow only numbers, dots, minus, commas
+                var cleaned = val.replace(/[^0-9.,-]/g, '');
+                // Format with commas but keep cursor position roughly
+                this.value = formatNumber(cleaned);
+            });
+
+            // On blur: final clean format
+            input.addEventListener('blur', function () {
+                if (this.value !== '') {
+                    var num = parseFloat(unformatNumber(this.value));
+                    if (!isNaN(num)) {
+                        this.value = formatNumber(num.toFixed(2));
+                    }
+                }
+            });
+        });
+    }
+
+    // Format all displayed numbers on page (spans, divs, tds with .auto-number or data-number)
+    function initDisplayNumbers() {
+        document.querySelectorAll('.auto-number, [data-number]').forEach(function (el) {
+            if (el.classList.contains('number-formatted')) return;
+            var text = el.textContent.trim();
+            var num = parseFloat(unformatNumber(text));
+            if (!isNaN(num) && text !== '' && text !== '-') {
+                el.textContent = formatNumber(num.toFixed(2));
+                el.classList.add('number-formatted');
+            }
+        });
+    }
+
+    // Strip commas from all number inputs before form submission
+    function initFormCleanup() {
+        document.querySelectorAll('form').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                form.querySelectorAll('input[type="number"], input[data-number], input.auto-number, input[name*="price"], input[name*="amount"], input[name*="balance"], input[name*="total"], input[name*="discount"], input[name*="tax"], input[name*="paid"], input[name*="due"], input[name*="quantity"], input[name*="qty"], input[name*="opening_balance"], input[name*="credit_limit"], input[name*="weight"]').forEach(function (input) {
+                    input.value = unformatNumber(input.value);
+                });
+            });
+        });
+    }
+
+    // Initialize number formatting
+    initNumberInputs();
+    initDisplayNumbers();
+    initFormCleanup();
+
+    // Re-initialize on AJAX/Dynamic content loaded (DataTables draw, etc.)
+    document.addEventListener('ajaxComplete', function () {
+        initNumberInputs();
+        initDisplayNumbers();
+    });
+
+    // ========================================================================
+    // 2. HIGH-CLASS ANIMATIONS
+    // ========================================================================
+
+    // Page entrance animation
+    var pageContent = document.getElementById('content') || document.querySelector('.page-content');
+    if (pageContent) {
+        pageContent.style.opacity = '0';
+        pageContent.style.transform = 'translateY(20px)';
+        pageContent.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+        requestAnimationFrame(function () {
+            pageContent.style.opacity = '1';
+            pageContent.style.transform = 'translateY(0)';
+        });
+    }
+
+    // Card hover lift effect (CSS handles most, JS adds active class on click)
+    document.querySelectorAll('.card').forEach(function (card) {
+        card.addEventListener('mouseenter', function () {
+            this.style.transform = 'translateY(-4px)';
+            this.style.boxShadow = 'var(--shadow-xl)';
+            this.style.transition = 'var(--transition)';
+        });
+        card.addEventListener('mouseleave', function () {
+            this.style.transform = 'translateY(0)';
+            this.style.boxShadow = '';
+        });
+    });
+
+    // Toast notification system (auto-remove after 4 seconds)
+    function showToast(message, type) {
+        type = type || 'success';
+        var colors = {
+            success: 'bg-success text-white',
+            error: 'bg-danger text-white',
+            warning: 'bg-warning text-dark',
+            info: 'bg-info text-dark'
+        };
+        var icons = {
+            success: 'bi-check-circle',
+            error: 'bi-exclamation-triangle',
+            warning: 'bi-info-circle',
+            info: 'bi-bell'
+        };
+
+        var toast = document.createElement('div');
+        toast.className = 'toast align-items-center text-white border-0 shadow-lg position-fixed bottom-0 end-0 m-3';
+        toast.style.zIndex = '9999';
+        toast.style.minWidth = '300px';
+        toast.style.animation = 'slideInUp 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+        toast.innerHTML = '<div class="d-flex"><div class="toast-body ' + colors[type] + ' py-3 px-4 rounded-3"><i class="bi ' + icons[type] + ' me-2"></i>' + message + '</div></div>';
+        document.body.appendChild(toast);
+
+        var bsToast = new bootstrap.Toast(toast, { autohide: true, delay: 4000 });
+        bsToast.show();
+
+        toast.addEventListener('hidden.bs.toast', function () { toast.remove(); });
+    }
+
+    // Expose showToast globally
+    window.showToast = showToast;
+
+    // Convert existing Bootstrap alerts to toasts optionally (keep as-is for now)
+    // Skeleton loader toggle helper
+    window.toggleSkeleton = function (selector, show) {
+        document.querySelectorAll(selector).forEach(function (el) {
+            if (show) {
+                el.classList.add('skeleton');
+                el.style.opacity = '0.6';
+            } else {
+                el.classList.remove('skeleton');
+                el.style.opacity = '1';
+            }
+        });
+    };
 });

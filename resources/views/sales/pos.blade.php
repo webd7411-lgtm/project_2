@@ -11,13 +11,11 @@
     align-items: flex-start; 
     width: 100%; 
     max-width: 100%; 
-    overflow-x: hidden !important; 
 }
 .pos-products { 
     flex: 1; 
     min-width: 0; 
     max-width: 100%; 
-    overflow-x: hidden !important; 
     padding-right: 4px; 
 }
 .pos-cart { 
@@ -38,7 +36,6 @@
     margin-left: -6px !important;
     margin-right: -6px !important;
     width: auto !important;
-    overflow-x: hidden !important;
 }
 #productGrid .product-item {
     padding-left: 6px !important;
@@ -99,12 +96,20 @@
     background: #ffffff; 
     overflow: hidden; 
 }
+
+/* Product Modal: No backdrop blur so products behind stay visible */
+#productQtyModal .modal-backdrop,
+.modal-backdrop {
+    background: transparent !important;
+    opacity: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
 .pos-cart .card-header { padding: 10px 14px; font-size: 14px; }
 .cart-scroll-area { 
     max-height: 270px; 
     min-height: 90px; 
     overflow-y: auto; 
-    overflow-x: hidden; 
     scrollbar-width: thin; 
 }
 .cart-scroll-area::-webkit-scrollbar { width: 5px; }
@@ -172,6 +177,12 @@
                         'quantity' => (float) $v->quantity,
                     ];
                 })->values();
+                // Volume products: card par base price nahi, volumes ki asal selling price dikhao.
+                $volumePrices = $product->isVolume()
+                    ? $product->activeVariants->map(function ($v) { return (float) $v->selling_price; })->filter(function ($price) { return $price > 0; })->values()
+                    : collect();
+                $cardPrice = $volumePrices->isNotEmpty() ? (float) $volumePrices->min() : $basePrice;
+                $cardPriceMax = $volumePrices->isNotEmpty() ? (float) $volumePrices->max() : $basePrice;
             @endphp
             <div class="col-6 col-sm-6 col-md-4 col-xl-3 product-item" 
                  data-id="{{ $product->id }}"
@@ -206,12 +217,12 @@
                         <div>
                             <small class="text-dark fw-bold d-block text-truncate mb-1" title="{{ $product->name }}">{{ $product->name }}</small>
                             <div class="my-1">
-                                <span class="text-primary fw-bold fs-6">Rs. {{ number_format($basePrice, 2) }}</span>
+                                <span class="text-primary fw-bold fs-6">Rs. {{ number_format($cardPrice, 2) }}@if($cardPriceMax > $cardPrice)<span class="text-muted fw-normal" style="font-size: 11px;"> &ndash; {{ number_format($cardPriceMax, 2) }}</span>@endif</span>
                                 <small class="text-muted">/ {{ $baseUnit }}</small>
                             </div>
                             @if(!empty($subUnit) && $factor > 1)
                             <div class="small text-success fw-semibold mb-1" style="font-size: 11px;">
-                                <i class="bi bi-box-seam"></i> {{ $subUnit }}: Rs. {{ number_format($subPrice, 2) }} <span class="text-muted">({{ $factor + 0 }} {{ $baseUnit }})</span>
+                                <i class="bi bi-box-seam"></i> {{ $subUnit }}: Rs. {{ number_format($subPrice, 2) }} <span class="text-muted">({{ fmt_qty($factor) }} {{ $baseUnit }})</span>
                             </div>
                             @endif
                             @if($product->isVolume())
@@ -223,11 +234,11 @@
                         <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top px-1">
                             <div class="d-flex flex-wrap gap-1 align-items-center">
                                 <span class="badge {{ $stock <= $product->min_stock_alert ? 'bg-danger' : 'bg-success' }}" style="font-size: 11px;" title="Dukan / Shop Counter Stock">
-                                    Shop: {{ $stock + 0 }} {{ $baseUnit }}
+                                    Shop: {{ rtrim(rtrim(number_format($stock, 2), '0'), '.') }} {{ $baseUnit }}
                                 </span>
                                 @if($godownStock > 0)
                                 <span class="badge bg-secondary" style="font-size: 10px;" title="Warehouse 1 (Godam) Stock">
-                                    Godam: {{ $godownStock + 0 }}
+                                    Godam: {{ rtrim(rtrim(number_format($godownStock, 2), '0'), '.') }}
                                 </span>
                                 @endif
                             </div>
@@ -321,10 +332,13 @@
                     <i class="bi bi-check2-circle fs-6"></i> Complete & Print Bill
                 </button>
                 <div class="d-flex gap-2 mt-2">
-                    <button class="btn btn-outline-warning w-50 py-1" onclick="holdSale()" style="font-size: 12px; height: 30px;">
+                    <button class="btn btn-outline-warning py-1 flex-fill" onclick="holdSale()" style="font-size: 12px; height: 30px;">
                         <i class="bi bi-pause"></i> Hold
                     </button>
-                    <button class="btn btn-outline-danger w-50 py-1" onclick="clearCart()" style="font-size: 12px; height: 30px;">
+                    <button class="btn btn-outline-primary py-1 flex-fill" onclick="openHeldSales()" style="font-size: 12px; height: 30px;">
+                        <i class="bi bi-inboxes"></i> Held <span class="badge bg-primary rounded-pill" id="heldCount">0</span>
+                    </button>
+                    <button class="btn btn-outline-danger py-1 flex-fill" onclick="clearCart()" style="font-size: 12px; height: 30px;">
                         <i class="bi bi-trash"></i> Clear
                     </button>
                 </div>
@@ -336,7 +350,7 @@
 <!-- ============================================================== -->
 <!-- Product Configuration Modal (Qty, Price & Unit) -->
 <!-- ============================================================== -->
-<div class="modal fade" id="productQtyModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="productQtyModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="false" data-bs-keyboard="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content shadow border-0">
             <div class="modal-header bg-primary text-white py-2.5 px-3">
@@ -411,9 +425,9 @@
                         <input type="number" step="0.01" min="0" id="modalDiscountInput" class="form-control form-control-sm text-end" value="0.00" oninput="calculateModalTotal()">
                     </div>
                     <div class="col-6 d-flex flex-column justify-content-end">
-                        <div class="p-2 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded d-flex justify-content-between align-items-center" style="height: 31px;">
+                        <div class="p-2 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded d-flex justify-content-between align-items-center flex-wrap gap-1 acp-auto-grow-box" style="min-height: 38px; height: auto;">
                             <span class="fw-bold text-dark small" style="font-size: 11px;">Total:</span>
-                            <span class="fw-bold text-primary" style="font-size: 14px;">Rs. <span id="modalTotalPreview">0.00</span></span>
+                            <span class="fw-bold text-primary text-break" style="font-size: 13.5px; line-height: 1.2;">Rs. <span id="modalTotalPreview">0.00</span></span>
                         </div>
                     </div>
                 </div>
@@ -465,6 +479,19 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="heldSalesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content shadow border-0">
+            <div class="modal-header bg-dark text-white py-2.5 px-3">
+                <h6 class="modal-title mb-0 fw-bold"><i class="bi bi-inboxes text-warning me-2"></i> Held Sales</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2" style="max-height: 60vh; overflow-y: auto;">
+                <div id="heldSalesList" class="text-center text-muted py-4">Loading...</div>
+            </div>
         </div>
     </div>
 </div>
@@ -569,9 +596,9 @@
 
         document.getElementById('modalProdName').textContent = prod.name;
         document.getElementById('modalProdBarcode').textContent = prod.barcode || 'NO-BARCODE';
-        var stockSummary = 'Shop: ' + (prod.stock || 0) + ' ' + prod.base_unit;
+        var stockSummary = 'Shop: ' + window.fmtQty(prod.stock || 0) + ' ' + prod.base_unit;
         if (prod.godown_stock && prod.godown_stock > 0) {
-            stockSummary += ' | Godam: ' + prod.godown_stock + ' ' + prod.base_unit;
+            stockSummary += ' | Godam: ' + window.fmtQty(prod.godown_stock) + ' ' + prod.base_unit;
         }
         document.getElementById('modalStockBadge').textContent = stockSummary;
 
@@ -618,7 +645,8 @@
                 volumeOptions.innerHTML = volumes.map(function(v) {
                     return `<button type="button" class="btn btn-sm btn-outline-primary modal-volume-btn" data-variant-id="${v.id}" onclick="selectModalVolume(${v.id}, '${String(v.name).replace(/'/g, "\\'")}', ${v.selling_price}, ${v.quantity})">
                         <i class="bi bi-tag me-1"></i> ${v.name}
-                        <span class="badge bg-light text-dark border ms-1">${v.quantity} ${prod.base_unit}</span>
+                        <span class="badge bg-light text-dark border ms-1">Rs. ${window.fmtNum(v.selling_price)}</span>
+                        <span class="badge bg-light text-dark border ms-1">${window.fmtQty(v.quantity)} ${prod.base_unit}</span>
                     </button>`;
                 }).join('');
                 volumeHelper.textContent = 'Select the volume you are selling. Stock is deducted from that volume only.';
@@ -635,10 +663,10 @@
                 unitSection.style.display = 'block';
                 unitOptions.innerHTML = `
                     <button type="button" class="btn btn-sm btn-primary modal-unit-btn flex-fill" data-unit="${prod.base_unit}" onclick="selectModalUnit('${prod.base_unit}', ${prod.base_price})">
-                        <i class="bi bi-circle-fill me-1" style="font-size:8px"></i> ${prod.base_unit} (Rs. ${prod.base_price.toFixed(2)})
+                        <i class="bi bi-circle-fill me-1" style="font-size:8px"></i> ${prod.base_unit} (Rs. ${window.fmtNum(prod.base_price)})
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-primary modal-unit-btn flex-fill" data-unit="${prod.sub_unit}" onclick="selectModalUnit('${prod.sub_unit}', ${prod.sub_price})">
-                        <i class="bi bi-box-seam me-1"></i> ${prod.sub_unit} (Rs. ${prod.sub_price.toFixed(2)})
+                        <i class="bi bi-box-seam me-1"></i> ${prod.sub_unit} (Rs. ${window.fmtNum(prod.sub_price)})
                     </button>
                 `;
                 unitHelper.textContent = `1 ${prod.sub_unit} = ${prod.conversion_factor} ${prod.base_unit}`;
@@ -674,10 +702,13 @@
             `;
         }
 
-        document.getElementById('modalPriceInput').value = prod.base_price.toFixed(2);
+        // Volume products me selectModalVolume() pehle hi asal volume price set kar chuka hai,
+        // is liye yahan base price se overwrite nahi karna.
+        var initialPrice = activeModalProduct.currentPrice != null ? activeModalProduct.currentPrice : prod.base_price;
+        document.getElementById('modalPriceInput').value = window.fmtNum(initialPrice);
         var discountInput = document.getElementById('modalDiscountInput');
         if (discountInput) {
-            discountInput.value = (prod.discount || 0).toFixed(2);
+            discountInput.value = window.fmtNum(prod.discount || 0);
         }
 
         calculateModalTotal();
@@ -767,10 +798,10 @@
         activeModalProduct.selectedUnit = activeModalProduct.base_unit;
         activeModalProduct.currentPrice = price;
 
-        document.getElementById('modalPriceInput').value = (parseFloat(price) || 0).toFixed(2);
+        document.getElementById('modalPriceInput').value = window.fmtNum(price);
         document.getElementById('modalQtyUnitLabel').textContent = activeModalProduct.base_unit;
         document.getElementById('modalRateUnitLabel').textContent = activeModalProduct.base_unit;
-        document.getElementById('modalStockBadge').textContent = name + ': ' + stock + ' ' + activeModalProduct.base_unit;
+        document.getElementById('modalStockBadge').textContent = name + ': ' + window.fmtQty(stock) + ' ' + activeModalProduct.base_unit;
 
         document.querySelectorAll('.modal-volume-btn').forEach(function(btn) {
             if (String(btn.getAttribute('data-variant-id')) === String(variantId)) {
@@ -790,7 +821,7 @@
         activeModalProduct.selectedUnit = unitName;
         activeModalProduct.currentPrice = price;
 
-        document.getElementById('modalPriceInput').value = price.toFixed(2);
+        document.getElementById('modalPriceInput').value = window.fmtNum(price);
         document.getElementById('modalQtyUnitLabel').textContent = unitName;
         document.getElementById('modalRateUnitLabel').textContent = unitName;
 
@@ -827,7 +858,7 @@
         var discInput = document.getElementById('modalDiscountInput');
         var disc = discInput ? (parseFloat(discInput.value) || 0) : 0;
         var total = Math.max(0, (qty * price) - disc);
-        document.getElementById('modalTotalPreview').textContent = total.toFixed(2);
+        document.getElementById('modalTotalPreview').textContent = window.fmtNum(total);
     };
 
     // Step 3: Commit item to cart and focus Paid Amount field
@@ -938,36 +969,35 @@
             var isSub = item.sub_unit && (String(item.unit).toLowerCase() === String(item.sub_unit).toLowerCase());
 
             html += `
-            <div class="cart-item">
-                <div class="d-flex justify-content-between align-items-start mb-1 gap-2">
-                    <div style="flex:1; min-width: 0;">
-                        <span class="fw-bold text-dark d-block" style="font-size: 13px; line-height: 1.2;">${item.name}</span>
-                        <div class="d-flex flex-wrap gap-1 align-items-center mt-1">
-                            ${item.variant ? `<span class="badge bg-light text-dark border" style="font-size: 10px;">${item.variant}</span>` : ''}
-                            <span class="badge ${isSub ? 'bg-success' : 'bg-primary'}" style="font-size: 10px;">${item.unit}</span>
-                        </div>
+            <div class="cart-item acp-cart-compact">
+                <div class="acp-cart-row-top">
+                    <div class="acp-cart-name-wrap">
+                        <span class="fw-bold text-dark acp-cart-prod-name">${item.name}</span>
+                        ${item.variant ? `<span class="badge bg-light text-dark border acp-cart-micro-badge">${item.variant}</span>` : ''}
                     </div>
-                    <div class="text-end" style="flex-shrink: 0;">
-                        <span class="fw-bold text-dark d-block" id="cartLineTotal-${idx}" style="font-size: 13px;">Rs. ${(lineTotal - lineDisc).toFixed(2)}</span>
-                        <button type="button" class="btn btn-link text-danger p-0 mt-0.5" onclick="removeFromCart(${idx})" title="Remove">
-                            <i class="bi bi-trash" style="font-size: 13px;"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="cart-line-edit">
-                    <label class="cart-field">Qty
-                        <input type="number" class="form-control form-control-sm" min="0.01" step="any" value="${item.qty}"
-                               oninput="updateCartQty(${idx}, this.value)" onblur="normalizeCartField(${idx}, 'qty', this)"
-                               aria-label="Quantity">
-                    </label>
-                    <label class="cart-field cart-field-rate">Rate
-                        <input type="number" class="form-control form-control-sm" min="0" step="0.01" value="${Number(item.price).toFixed(2)}"
+                    <div class="acp-cart-price-edit" title="Editable Price (Rate)">
+                        <span class="acp-cart-rs">Rs.</span>
+                        <input type="number" class="form-control form-control-sm acp-cart-price-input" min="0" step="0.01" value="${window.fmtNum(item.price)}"
                                oninput="updateCartPrice(${idx}, this.value)" onblur="normalizeCartField(${idx}, 'price', this)"
                                aria-label="Rate per unit">
-                    </label>
-                    <span class="cart-line-hint" id="cartLineHint-${idx}">${cartLineHint(item)}</span>
+                    </div>
                 </div>
-                ${lineDisc > 0 ? `<div class="text-danger" style="font-size: 10px;">Disc: -Rs. ${lineDisc.toFixed(2)}</div>` : ''}
+                <div class="acp-cart-row-bottom">
+                    <div class="acp-cart-meta-controls">
+                        <span class="badge ${isSub ? 'bg-success' : 'bg-primary'} acp-cart-unit-badge">${item.unit}</span>
+                        <label class="acp-cart-qty-inline">
+                            <span>Qty</span>
+                            <input type="number" class="form-control form-control-sm acp-cart-qty-input" min="0.01" step="any" value="${window.fmtQty(item.qty)}"
+                                   oninput="updateCartQty(${idx}, this.value)" onblur="normalizeCartField(${idx}, 'qty', this)"
+                                   aria-label="Quantity">
+                        </label>
+                        <span class="cart-line-hint" id="cartLineHint-${idx}">${cartLineHint(item)}</span>
+                    </div>
+                    <button type="button" class="btn btn-link text-danger p-0 acp-cart-del-btn" onclick="removeFromCart(${idx})" title="Remove">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+                ${lineDisc > 0 ? `<div class="text-danger mt-1" style="font-size: 10px;">Disc: -Rs. ${window.fmtNum(lineDisc)}</div>` : ''}
             </div>
             `;
         });
@@ -1001,11 +1031,11 @@
         if (field === 'qty') {
             var qty = parseFloat(input.value);
             item.qty = (isFinite(qty) && qty > 0) ? qty : 1;
-            input.value = item.qty;
+            input.value = window.fmtQty(item.qty);
         } else {
             var price = parseFloat(input.value);
             item.price = (isFinite(price) && price >= 0) ? price : 0;
-            input.value = item.price.toFixed(2);
+            input.value = window.fmtNum(item.price);
         }
 
         refreshCartLine(index);
@@ -1013,7 +1043,7 @@
 
     function cartLineHint(item) {
         var isSub = item.sub_unit && String(item.unit).toLowerCase() === String(item.sub_unit).toLowerCase();
-        return isSub ? '(' + (item.qty * item.conversion_factor) + ' ' + item.base_unit + ')' : '';
+        return isSub ? '(' + window.fmtQty(item.qty * item.conversion_factor) + ' ' + item.base_unit + ')' : '';
     }
 
     function refreshCartLine(index) {
@@ -1022,7 +1052,7 @@
 
         var totalEl = document.getElementById('cartLineTotal-' + index);
         if (totalEl) {
-            totalEl.textContent = 'Rs. ' + Math.max(0, item.price * item.qty - item.discount).toFixed(2);
+            totalEl.textContent = 'Rs. ' + window.fmtNum(Math.max(0, item.price * item.qty - item.discount));
         }
 
         var hintEl = document.getElementById('cartLineHint-' + index);
@@ -1041,12 +1071,12 @@
         });
 
         var grandTotal = Math.max(0, subtotal - discountTotal);
-        subtotalEl.textContent = subtotal.toFixed(2);
-        discountTotalEl.textContent = discountTotal.toFixed(2);
-        grandTotalEl.textContent = grandTotal.toFixed(2);
+        subtotalEl.textContent = window.fmtNum(subtotal);
+        discountTotalEl.textContent = window.fmtNum(discountTotal);
+        grandTotalEl.textContent = window.fmtNum(grandTotal);
 
         if (paidAmountInput) {
-            paidAmountInput.value = grandTotal.toFixed(2);
+            paidAmountInput.value = window.fmtNum(grandTotal);
         }
     }
 
@@ -1097,6 +1127,7 @@
                 tax: 0, 
                 total: total, 
                 paid_amount: paid,
+                allow_negative_stock: true,
                 account_id: document.getElementById('payment_method').selectedOptions[0]?.getAttribute('data-id') || null,
                 payment_method: document.getElementById('payment_method').value,
                 items: items
@@ -1144,14 +1175,172 @@
     };
 
     window.holdSale = function() {
-        if (cart.length === 0) { 
-            alert('Cart is empty!'); 
-            return; 
+        if (cart.length === 0) {
+            alert('Cart is empty!');
+            return;
         }
-        showPosToast('Sale has been placed on hold.', false);
-        cart = [];
-        renderCart();
+
+        fetch('{{ route('admin.sales.hold') }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                customer_id: document.getElementById('customer_id').value || null,
+                warehouse_id: document.getElementById('warehouse_id').value || null,
+                account_id: document.getElementById('payment_method').selectedOptions[0]?.getAttribute('data-id') || null,
+                items: cart.map(function(i) {
+                    return {
+                        product_id: i.id,
+                        name: i.name,
+                        barcode: i.barcode,
+                        base_unit: i.base_unit,
+                        sub_unit: i.sub_unit,
+                        conversion_factor: i.conversion_factor,
+                        unit: i.unit,
+                        variant: i.variant,
+                        variant_id: i.variant_id || null,
+                        quantity: i.qty,
+                        price: i.price,
+                        discount: i.discount,
+                        stock: i.stock
+                    };
+                })
+            })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (!res.success) {
+                showPosToast(res.message || 'Hold save nahi hui.', true);
+                return;
+            }
+            cart = [];
+            renderCart();
+            loadHeldCount();
+            showPosToast('Sale held as ' + (res.hold_number || ''));
+        })
+        .catch(function() {
+            showPosToast('Hold save nahi hui. Server se rabta check karein.', true);
+        });
     };
+
+    function loadHeldCount() {
+        fetch('{{ route('admin.sales.held') }}', { headers: { 'Accept': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                var badge = document.getElementById('heldCount');
+                if (badge) badge.textContent = (res.holds || []).length;
+            })
+            .catch(function() {});
+    }
+
+    window.openHeldSales = function() {
+        var body = document.getElementById('heldSalesList');
+        body.innerHTML = '<div class="text-center text-muted py-4">Loading...</div>';
+
+        var modalEl = document.getElementById('heldSalesModal');
+        var m = bootstrap.Modal.getOrCreateInstance(modalEl);
+        m.show();
+
+        fetch('{{ route('admin.sales.held') }}', { headers: { 'Accept': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                var holds = res.holds || [];
+                if (holds.length === 0) {
+                    body.innerHTML = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-2 d-block mb-2"></i>Koi sale hold par nahi hai.</div>';
+                    return;
+                }
+
+                var html = '<div class="list-group list-group-flush">';
+                holds.forEach(function(h) {
+                    html += '<div class="list-group-item d-flex justify-content-between align-items-center gap-2 py-2 px-2">'
+                        + '<div style="min-width:0;">'
+                        + '<div class="fw-bold text-dark" style="font-size:13px;">' + (h.hold_number || '') + '</div>'
+                        + '<div class="text-muted" style="font-size:11px;">' + (h.customer || 'Walk-in') + ' &middot; ' + (h.items || 0) + ' items &middot; ' + (h.created_at || '') + '</div>'
+                        + '</div>'
+                        + '<div class="d-flex align-items-center gap-2" style="flex-shrink:0;">'
+                        + '<span class="fw-bold" style="font-size:12px;">Rs. ' + window.fmtNum(h.total || 0) + '</span>'
+                        + '<button class="btn btn-sm btn-primary py-0 px-2" style="font-size:11px;" onclick="resumeHeldSale(' + h.id + ')">Resume</button>'
+                        + '<button class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:11px;" onclick="deleteHeldSale(' + h.id + ')"><i class="bi bi-trash"></i></button>'
+                        + '</div>'
+                        + '</div>';
+                });
+                html += '</div>';
+                body.innerHTML = html;
+            })
+            .catch(function() {
+                body.innerHTML = '<div class="text-center text-danger py-4">Held sales load nahi huay.</div>';
+            });
+    };
+
+    window.resumeHeldSale = function(id) {
+        fetch('{{ url('admin/sales/held') }}/' + id, { headers: { 'Accept': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                if (!res.success || !res.hold) return;
+
+                cart = (res.hold.items || []).map(function(i) {
+                    return {
+                        id: i.id,
+                        name: i.name,
+                        barcode: i.barcode,
+                        base_unit: i.base_unit,
+                        sub_unit: i.sub_unit,
+                        conversion_factor: i.conversion_factor,
+                        unit: i.unit,
+                        variant: i.variant,
+                        variant_id: i.variant_id || null,
+                        qty: i.qty,
+                        price: i.price,
+                        discount: i.discount,
+                        stock: i.stock
+                    };
+                });
+
+                if (res.hold.customer_id) {
+                    var custSel = document.getElementById('customer_id');
+                    if (custSel) custSel.value = res.hold.customer_id;
+                }
+                if (res.hold.warehouse_id) {
+                    var whSel = document.getElementById('warehouse_id');
+                    if (whSel) whSel.value = res.hold.warehouse_id;
+                }
+
+                renderCart();
+
+                var modalEl = document.getElementById('heldSalesModal');
+                var m = bootstrap.Modal.getInstance(modalEl);
+                if (m) m.hide();
+
+                deleteHeldSale(id, true);
+                showPosToast('Held sale resume ho gayi. Ab bill complete karein.');
+            })
+            .catch(function() {
+                showPosToast('Held sale resume nahi hui.', true);
+            });
+    };
+
+    window.deleteHeldSale = function(id, silent) {
+        fetch('{{ url('admin/sales/held') }}/' + id, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function() {
+            loadHeldCount();
+            if (!silent) openHeldSales();
+        })
+        .catch(function() {
+            if (!silent) showPosToast('Held sale delete nahi hui.', true);
+        });
+    };
+
+    loadHeldCount();
 
     // Quick customer creation
     window.savePosQuickCustomer = function(e) {
@@ -1162,13 +1351,21 @@
         var phone = document.getElementById('pos_cust_phone').value.trim();
         var balance = parseFloat(document.getElementById('pos_cust_balance').value) || 0;
         var address = document.getElementById('pos_cust_address').value.trim();
+        var saveBtn = document.getElementById('btnSaveCustomer');
+        var origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+        }
 
         fetch('{{ route('admin.customers.store') }}', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
             },
             body: JSON.stringify({
                 name: name,
@@ -1177,14 +1374,42 @@
                 address: address
             })
         })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
+        .then(function(r) {
+            return r.json().then(function(data) {
+                return { ok: r.ok, data: data };
+            });
+        })
+        .then(function(res) {
+            if (!res.ok) {
+                var errMsg = (res.data && res.data.message) ? res.data.message : 'Failed to create customer.';
+                if (res.data && res.data.errors) {
+                    var firstKey = Object.keys(res.data.errors)[0];
+                    if (firstKey && res.data.errors[firstKey][0]) {
+                        errMsg = res.data.errors[firstKey][0];
+                    }
+                }
+                showPosToast(errMsg, true);
+                return;
+            }
+
+            var customer = (res.data && res.data.customer) ? res.data.customer : res.data;
+            var newId = customer && customer.id ? String(customer.id) : '';
+            if (!newId) {
+                showPosToast('Customer created, but ID was missing. Please refresh.', true);
+                return;
+            }
+
+            var custName = customer.name || name;
+            var custPhone = customer.phone || phone;
+
             var custSelect = document.getElementById('customer_id');
             var opt = document.createElement('option');
-            opt.value = data.id || (Date.now());
-            opt.textContent = name + (phone ? ' (' + phone + ')' : '');
+            opt.value = newId;
+            opt.textContent = custName + (custPhone ? ' (' + custPhone + ')' : '');
             opt.selected = true;
             custSelect.appendChild(opt);
+            custSelect.value = newId;
+            custSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
             var modalEl = document.getElementById('posCreateCustomerModal');
             var m = bootstrap.Modal.getInstance(modalEl);
@@ -1193,16 +1418,13 @@
             showPosToast('Customer added successfully!');
         })
         .catch(function() {
-            var custSelect = document.getElementById('customer_id');
-            var opt = document.createElement('option');
-            opt.value = "";
-            opt.textContent = name + ' (Walk-in)';
-            opt.selected = true;
-            custSelect.appendChild(opt);
-
-            var modalEl = document.getElementById('posCreateCustomerModal');
-            var m = bootstrap.Modal.getInstance(modalEl);
-            if (m) m.hide();
+            showPosToast('Network error while creating customer. Please try again.', true);
+        })
+        .finally(function() {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = origBtnHtml;
+            }
         });
     };
 

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Account;
 use App\Models\Bilty;
+use App\Models\Expense;
+use App\Models\FinanceTransaction;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\PurchaseTransitService;
@@ -72,7 +75,7 @@ class BiltyController extends Controller
     public function create(Request $request)
     {
         $purchases = $this->linkablePurchases();
-        $suppliers = Supplier::orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
         $preselected = array_filter([(int) $request->query('purchase_id')]);
         $biltyNumber = \App\Services\CodeGenerator::next('bilties', 'bilty_number', 'BLT');
 
@@ -91,7 +94,7 @@ class BiltyController extends Controller
         $data['created_by'] = Auth::id();
         $data['status'] = $data['status'] ?? 'in_transit';
 
-        DB::transaction(function () use ($data, $purchaseIds) {
+        DB::transaction(function () use ($data, $purchaseIds, $request) {
             $bilty = Bilty::create($data);
             $bilty->purchases()->sync($purchaseIds);
 
@@ -100,6 +103,8 @@ class BiltyController extends Controller
             foreach (Purchase::whereIn('id', $purchaseIds)->get() as $purchase) {
                 $this->transit->refreshStatus($purchase->load('items'));
             }
+
+            $this->syncBiltyExpense($bilty, $request->input('account_id'));
         });
 
         return redirect()->route('admin.bilties.index')->with('success', 'Bilty recorded. Linked purchases are now in transit.');
@@ -121,7 +126,10 @@ class BiltyController extends Controller
     {
         $bilty->load('purchases');
         $purchases = $this->linkablePurchases($bilty);
-        $suppliers = Supplier::orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)
+            ->when($bilty->supplier_id, fn($q) => $q->orWhere('id', $bilty->supplier_id))
+            ->orderBy('name')
+            ->get();
 
         return view('bilties.edit', compact('bilty', 'purchases', 'suppliers'));
     }
@@ -136,7 +144,7 @@ class BiltyController extends Controller
             $data['attachment_path'] = $request->file('attachment')->store('bilties', 'public');
         }
 
-        DB::transaction(function () use ($bilty, $data, $purchaseIds) {
+        DB::transaction(function () use ($bilty, $data, $purchaseIds, $request) {
             $oldPurchaseIds = $bilty->purchases()->pluck('purchases.id')->all();
             $bilty->update($data);
             $bilty->purchases()->sync($purchaseIds);
@@ -144,6 +152,8 @@ class BiltyController extends Controller
             foreach (Purchase::whereIn('id', array_unique(array_merge($oldPurchaseIds, $purchaseIds)))->get() as $purchase) {
                 $this->transit->refreshStatus($purchase->load('items'));
             }
+
+            $this->syncBiltyExpense($bilty->fresh(), $request->input('account_id'));
         });
 
         return redirect()->route('admin.bilties.show', $bilty)->with('success', 'Bilty updated successfully.');
@@ -156,6 +166,7 @@ class BiltyController extends Controller
         }
 
         DB::transaction(function () use ($bilty) {
+            $this->revertBiltyExpense($bilty);
             $purchases = $bilty->purchases;
             $bilty->purchases()->detach();
             $bilty->delete();
@@ -214,5 +225,74 @@ class BiltyController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * Post or re-sync bilty transport/bilty/other charges into Expenses, Account & FinanceTransaction.
+     */
+    protected function syncBiltyExpense(Bilty $bilty, $accountId = null): void
+    {
+        $this->revertBiltyExpense($bilty);
+
+        $totalCharges = round((float) $bilty->transport_charges + (float) $bilty->bilty_charges + (float) $bilty->other_charges, 2);
+        if ($totalCharges <= 0 || $bilty->status === 'cancelled') {
+            return;
+        }
+
+        $account = $accountId
+            ? Account::find($accountId)
+            : (Account::where('is_active', true)->first() ?? Account::first());
+
+        if (!$account) {
+            return;
+        }
+
+        $date = $bilty->dispatch_date?->toDateString()
+            ?? $bilty->bilty_date?->toDateString()
+            ?? now()->toDateString();
+        $ref = 'BLT-' . $bilty->id;
+        $desc = 'Bilty #' . $bilty->bilty_number . ($bilty->transport_company ? ' (' . $bilty->transport_company . ')' : '') . ' [' . $ref . ']';
+
+        $expense = Expense::create([
+            'category'     => 'Transport / Bilty',
+            'account_id'   => $account->id,
+            'amount'       => $totalCharges,
+            'description'  => $desc,
+            'expense_date' => $date,
+        ]);
+
+        $account->debit($totalCharges);
+
+        FinanceTransaction::create([
+            'voucher_number'   => FinanceTransaction::generateVoucherNumber('payment_out'),
+            'type'             => 'payment_out',
+            'category'         => 'direct_expense',
+            'account_id'       => $account->id,
+            'amount'           => $totalCharges,
+            'payment_method'   => $account->name,
+            'payment_date'     => $date,
+            'reference_number' => 'EXP-' . $expense->id,
+            'notes'            => 'Bilty Charges: ' . $desc,
+            'user_id'          => Auth::id(),
+        ]);
+    }
+
+    protected function revertBiltyExpense(Bilty $bilty): void
+    {
+        $refTag = '[BLT-' . $bilty->id . ']';
+        $expenses = Expense::where('category', 'Transport / Bilty')
+            ->where('description', 'like', '%' . $refTag . '%')
+            ->get();
+
+        foreach ($expenses as $expense) {
+            if ($expense->account_id && (float) $expense->amount > 0) {
+                $acc = Account::find($expense->account_id);
+                if ($acc) {
+                    $acc->credit((float) $expense->amount);
+                }
+            }
+            FinanceTransaction::where('reference_number', 'EXP-' . $expense->id)->delete();
+            $expense->delete();
+        }
     }
 }

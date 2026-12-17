@@ -66,7 +66,7 @@ class DatabaseSeeder extends Seeder
             [
                 'address' => 'Main Bazar, Lahore',
                 'phone'   => '+92-XXX-XXXXXXX',
-                'status'  => 'active',
+                'status'  => true,
             ]
         );
     }

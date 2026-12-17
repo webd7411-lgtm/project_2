@@ -33,8 +33,8 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Current Balance (Rs)</label>
-                            <input type="number" step="0.01" name="balance" class="form-control @error('balance') is-invalid @enderror" value="{{ old('balance', $customer->balance) }}">
-                            @error('balance') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input type="text" class="form-control bg-light" value="{{ number_format((float) $customer->balance, 2) }}" readonly disabled>
+                            <small class="text-muted">Balance direct edit nahi ho sakta — sirf sales, returns aur payments (ledger) se update hota hai.</small>
                         </div>
 
                         <div class="p-3 bg-light rounded border mb-3">

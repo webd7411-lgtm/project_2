@@ -22,8 +22,11 @@ class SearchController extends Controller
     public function customers(Request $request)
     {
         $query = $request->get('q', '');
-        $customers = Customer::where('name', 'like', "%{$query}%")
-            ->orWhere('phone', 'like', "%{$query}%")
+        $customers = Customer::where('is_active', true)
+            ->where(function ($q) use ($query) {
+                $q->where('name', 'like', "%{$query}%")
+                  ->orWhere('phone', 'like', "%{$query}%");
+            })
             ->limit(10)
             ->get();
         return response()->json($customers);
@@ -32,8 +35,11 @@ class SearchController extends Controller
     public function suppliers(Request $request)
     {
         $query = $request->get('q', '');
-        $suppliers = Supplier::where('name', 'like', "%{$query}%")
-            ->orWhere('phone', 'like', "%{$query}%")
+        $suppliers = Supplier::where('is_active', true)
+            ->where(function ($q) use ($query) {
+                $q->where('name', 'like', "%{$query}%")
+                  ->orWhere('phone', 'like', "%{$query}%");
+            })
             ->limit(10)
             ->get();
         return response()->json($suppliers);

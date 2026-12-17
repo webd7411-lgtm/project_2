@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\BiltyController;
 use App\Http\Controllers\Admin\GoodsReceiptController;
 use App\Http\Controllers\Admin\SaleController;
 use App\Http\Controllers\Admin\ReturnController;
+use App\Http\Controllers\Admin\ReturnExchangeController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\StockAdjustmentController;
 use App\Http\Controllers\Admin\SearchController;
+use App\Http\Controllers\Admin\QuickSearchController;
 use App\Http\Controllers\Admin\AiChatController;
 use App\Http\Controllers\Admin\AiManagementController;
 use App\Http\Controllers\ProfileController;
@@ -47,6 +49,9 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Command palette (Ctrl + K) live search — permission aware
+    Route::get('/quick-search', [QuickSearchController::class, 'index'])->name('quick-search');
+
     // Categories
     Route::resource('categories', CategoryController::class);
 
@@ -58,12 +63,16 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::resource('products', ProductController::class);
 
     // Customers & Customer Recoveries
-    Route::resource('customers', CustomerController::class);
+    Route::get('/customers/deleted', [CustomerController::class, 'deleted'])->name('customers.deleted');
+    Route::post('/customers/{customer}/restore', [CustomerController::class, 'restore'])->withTrashed()->name('customers.restore');
     Route::post('/customers/{customer}/payment', [CustomerController::class, 'addPayment'])->name('customers.payment');
+    Route::resource('customers', CustomerController::class);
 
     // Suppliers & Supplier Payments
-    Route::resource('suppliers', SupplierController::class);
+    Route::get('/suppliers/deleted', [SupplierController::class, 'deleted'])->name('suppliers.deleted');
+    Route::post('/suppliers/{supplier}/restore', [SupplierController::class, 'restore'])->withTrashed()->name('suppliers.restore');
     Route::post('/suppliers/{supplier}/payment', [SupplierController::class, 'addPayment'])->name('suppliers.payment');
+    Route::resource('suppliers', SupplierController::class);
 
     // Purchases (transit, bilty dispatch and goods receiving)
     Route::get('/purchases/{purchase}/receive', [GoodsReceiptController::class, 'create'])->name('purchases.receive');
@@ -81,6 +90,10 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 
     // Sales
     Route::get('/sales/pos', [SaleController::class, 'pos'])->name('sales.pos');
+    Route::get('/sales/held', [SaleController::class, 'heldSales'])->name('sales.held');
+    Route::post('/sales/hold', [SaleController::class, 'holdSale'])->name('sales.hold');
+    Route::get('/sales/held/{saleHold}', [SaleController::class, 'showHeldSale'])->name('sales.held.show');
+    Route::delete('/sales/held/{saleHold}', [SaleController::class, 'destroyHeldSale'])->name('sales.held.destroy');
     Route::get('/sales/{sale}/invoice', [SaleController::class, 'invoice'])->name('sales.invoice');
     Route::resource('sales', SaleController::class);
 
@@ -89,6 +102,16 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::post('/returns/sales', [ReturnController::class, 'storeSalesReturn'])->name('returns.sales.store');
     Route::get('/returns/purchases', [ReturnController::class, 'purchaseReturn'])->name('returns.purchases');
     Route::post('/returns/purchases', [ReturnController::class, 'storePurchaseReturn'])->name('returns.purchases.store');
+
+    // New returns without a bill + exchanges
+    Route::get('/returns/sales/new', [ReturnExchangeController::class, 'newSalesReturn'])->name('returns.sales.new');
+    Route::post('/returns/sales/new', [ReturnExchangeController::class, 'storeNewSalesReturn'])->name('returns.sales.new.store');
+    Route::get('/returns/sales/exchange', [ReturnExchangeController::class, 'salesExchange'])->name('returns.sales.exchange');
+    Route::post('/returns/sales/exchange', [ReturnExchangeController::class, 'storeSalesExchange'])->name('returns.sales.exchange.store');
+    Route::get('/returns/purchases/new', [ReturnExchangeController::class, 'newPurchaseReturn'])->name('returns.purchases.new');
+    Route::post('/returns/purchases/new', [ReturnExchangeController::class, 'storeNewPurchaseReturn'])->name('returns.purchases.new.store');
+    Route::get('/returns/purchases/exchange', [ReturnExchangeController::class, 'purchaseExchange'])->name('returns.purchases.exchange');
+    Route::post('/returns/purchases/exchange', [ReturnExchangeController::class, 'storePurchaseExchange'])->name('returns.purchases.exchange.store');
 
     // Expenses
     Route::resource('expenses', ExpenseController::class);
@@ -122,6 +145,8 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
         Route::delete('/transaction/{transaction}', [FinanceController::class, 'destroy'])->name('transaction.destroy');
 
         // Accounts (Cash & Bank Accounts)
+        Route::get('/accounts/deleted', [AccountController::class, 'deleted'])->name('accounts.deleted');
+        Route::post('/accounts/{account}/restore', [AccountController::class, 'restore'])->withTrashed()->name('accounts.restore');
         Route::resource('accounts', AccountController::class);
     });
 
@@ -171,6 +196,10 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::get('/ai/manage', [AiManagementController::class, 'index'])->name('ai.manage');
     Route::post('/ai/manage', [AiManagementController::class, 'update'])->name('ai.manage.update');
     Route::post('/ai/chat', [AiChatController::class, 'chat'])->name('ai.chat');
+    Route::get('/ai/history', [AiChatController::class, 'history'])->name('ai.history');
+    Route::delete('/ai/history', [AiChatController::class, 'clearHistory'])->name('ai.history.clear');
+    Route::post('/ai/transcribe', [AiChatController::class, 'transcribe'])->name('ai.transcribe');
+    Route::post('/ai/scan-receipt', [AiChatController::class, 'scanReceipt'])->name('ai.scan-receipt');
     Route::post('/ai/actions/{proposal}/confirm', [AiChatController::class, 'confirm'])->name('ai.actions.confirm');
     Route::post('/ai/actions/{proposal}/cancel', [AiChatController::class, 'cancel'])->name('ai.actions.cancel');
 
@@ -184,3 +213,10 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 Route::middleware(['auth'])->get('/dashboard', function () {
     return redirect()->route('admin.dashboard');
 });
+
+// Management software entry point
+Route::get('/software', function () {
+    return auth()->check()
+        ? redirect()->route('admin.dashboard')
+        : redirect()->route('login');
+})->name('software');
