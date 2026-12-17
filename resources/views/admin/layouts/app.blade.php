@@ -422,7 +422,7 @@
                             <span class="badge bg-{{ Auth::user()->role == 'admin' ? 'warning text-dark' : 'info' }} ms-1" style="font-size: 0.65rem;">{{ ucfirst(Auth::user()->role) }}</span>
                         </span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow border-0 mt-2">
+                    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow border-0 mt-2" style="right: 0 !important; left: auto !important; top: 100% !important; transform: none !important;">
                         <li class="px-3 py-2 border-bottom border-secondary border-opacity-25">
                             <div class="fw-bold text-white">{{ Auth::user()->name }}</div>
                             <small class="text-white-50">{{ Auth::user()->email }}</small>
