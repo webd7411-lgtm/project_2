@@ -415,7 +415,7 @@
 
                 <!-- User Dropdown -->
                 <div class="dropdown">
-                    <button class="btn btn-dark border border-secondary border-opacity-50 dropdown-toggle user-dropdown-btn d-flex align-items-center gap-1 gap-md-2 py-1 px-1 px-md-2 rounded-pill" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <button class="btn btn-dark border border-secondary border-opacity-50 dropdown-toggle user-dropdown-btn d-flex align-items-center gap-1 gap-md-2 py-1 px-1 px-md-2 rounded-pill" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
                         <span class="user-avatar-circle bg-primary text-white fw-bold">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                         <span class="d-none d-md-inline text-white small fw-semibold text-start">
                             {{ Auth::user()->name }}
