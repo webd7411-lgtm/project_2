@@ -376,29 +376,95 @@
     .ai-print-link:hover { background: #1e293b; color: #fff; }
     .ai-chat-input .form-control { min-width: 0; }
 
-    @media (max-width: 575.98px) {
+    @media (max-width: 767.98px) {
         .ai-chat-widget {
             right: 12px;
-            bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+            bottom: calc(72px + env(safe-area-inset-bottom, 0px));
         }
-        .ai-chat-toggle { width: 50px; height: 50px; font-size: 1.25rem; }
+        .ai-chat-toggle {
+            width: 44px;
+            height: 44px;
+            font-size: 1.1rem;
+            box-shadow: 0 6px 18px rgba(5, 10, 19, .5), 0 0 0 2px rgba(212, 175, 55, .18);
+        }
         .ai-chat-panel {
             position: fixed;
-            left: 10px;
-            right: 10px;
-            bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-            width: auto;
-            max-width: none;
-            height: min(72dvh, calc(100dvh - 96px));
+            left: auto;
+            right: 12px;
+            bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+            width: min(330px, calc(100vw - 24px));
+            max-width: calc(100vw - 24px);
+            height: min(400px, 54dvh, calc(100dvh - 150px));
             border-radius: 16px;
+            border: 1px solid rgba(212, 175, 55, .28);
+            box-shadow: 0 14px 36px rgba(5, 10, 19, .32);
         }
-        /* 16px avoids the iOS auto-zoom on focus */
-        .ai-chat-input .form-control { font-size: 1rem; }
-        .ai-msg { font-size: .86rem; max-width: 90%; }
-    }
-
-    @media (min-width: 576px) and (max-width: 767.98px) {
-        .ai-chat-panel { width: 340px; }
+        .ai-chat-header {
+            padding: 8px 10px;
+        }
+        .ai-chat-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            font-size: .8rem;
+        }
+        .ai-chat-title-text {
+            font-size: .82rem;
+        }
+        .ai-chat-header-actions {
+            gap: 8px;
+        }
+        .ai-chat-icon-btn {
+            font-size: .85rem;
+            padding: 3px;
+        }
+        .ai-insights-strip,
+        .ai-quick-chips {
+            padding: 5px 8px;
+            gap: 5px;
+        }
+        .ai-chip-btn,
+        .ai-insight-pill {
+            padding: 3px 8px;
+            font-size: .66rem;
+        }
+        .ai-chat-messages {
+            padding: 8px 10px;
+            gap: 6px;
+        }
+        .ai-msg {
+            padding: 7px 10px;
+            font-size: .78rem;
+            line-height: 1.4;
+            border-radius: 11px;
+            max-width: 88%;
+        }
+        .ai-chat-input {
+            padding: 7px 8px;
+            gap: 5px;
+        }
+        .ai-tool-btn,
+        .ai-chat-send {
+            width: 32px;
+            height: 32px;
+            flex: 0 0 32px;
+            font-size: .84rem;
+            border-radius: 8px;
+        }
+        .ai-chat-input .form-control {
+            font-size: .82rem;
+            height: 32px;
+            padding: 4px 8px;
+            border-radius: 8px;
+        }
+        .ai-action-card {
+            padding: 8px 9px;
+            font-size: .75rem;
+        }
+        .ai-action-btns button {
+            padding: 5px 8px;
+            font-size: .74rem;
+        }
     }
 </style>
 

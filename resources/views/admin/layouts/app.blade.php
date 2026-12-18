@@ -716,13 +716,6 @@
 
             <hr style="border-color: rgba(255,255,255,0.1);">
 
-            <!-- Install Mobile App (PWA Add to Home Screen) -->
-            <li class="d-none" data-acp-install-btn>
-                <a href="#" class="acp-sidebar-install-link">
-                    <i class="bi bi-download text-warning"></i> Install Mobile App
-                </a>
-            </li>
-
             <!-- Profile & Logout -->
             <li>
                 <a href="{{ route('profile.edit') }}"><i class="bi bi-person-circle"></i> Profile</a>
@@ -796,30 +789,10 @@
 @include('admin.partials.ai-chat-widget')
 @endif
 
-    <!-- Native PWA Install App Banner (Add to Home Screen — Zero APK) -->
-    <div id="acpInstallBanner" class="acp-install-banner" role="region" aria-label="Install Mobile App">
-        <div class="acp-install-banner-left">
-            <span class="acp-install-icon"><i class="bi bi-gem"></i></span>
-            <div class="acp-install-text">
-                <strong>{{ \App\Models\Setting::getValue('shop_name', 'Ali Cut Peace') }} App</strong>
-                <span>Add to Home Screen • Fast App Mode</span>
-            </div>
-        </div>
-        <div class="acp-install-actions">
-            <button type="button" class="acp-install-cta" data-acp-install-btn>
-                <i class="bi bi-download"></i> Install
-            </button>
-            <button type="button" class="acp-install-close" data-acp-install-dismiss aria-label="Dismiss install banner">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-    </div>
-
 <script src="{{ asset('js/acp-ui.js') }}?v={{ filemtime(public_path('js/acp-ui.js')) }}"></script>
 <script src="{{ asset('js/acp-shell.js') }}?v={{ filemtime(public_path('js/acp-shell.js')) }}"></script>
 <script src="{{ asset('js/responsive-premium.js') }}?v={{ filemtime(public_path('js/responsive-premium.js')) }}"></script>
 <script src="{{ asset('js/acp-responsive.js') }}?v={{ filemtime(public_path('js/acp-responsive.js')) }}"></script>
-<script src="{{ asset('js/acp-pwa.js') }}?v={{ filemtime(public_path('js/acp-pwa.js')) }}"></script>
 @stack('scripts')
 </body>
 </html>

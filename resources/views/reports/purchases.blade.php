@@ -95,7 +95,7 @@
                         <option value="">All Suppliers</option>
                         @foreach($suppliers as $s)
                             <option value="{{ $s->id }}" {{ request('supplier_id') == $s->id ? 'selected' : '' }}>
-                                {{ $s->name }} (Balance: Rs. {{ number_format($s->balance, 0) }})
+                                {{ $s->name }} (Balance: Rs. {{ number_format((float) ($s->balance ?? 0), 0) }})
                             </option>
                         @endforeach
                     </select>
@@ -168,14 +168,16 @@
                     <tbody>
                         @forelse($purchases as $p)
                         @php
-                            $pDue = max(0, $p->total_cost - $p->paid_amount);
+                            $pTotal = (float) ($p->total_cost ?? 0);
+                            $pPaid = (float) ($p->paid_amount ?? 0);
+                            $pDue = max(0, $pTotal - $pPaid);
                         @endphp
                         <tr>
                             <td>{{ $loop->iteration }}</td>
                             <td>
-                                <span class="fw-bold text-dark font-monospace">{{ $p->purchase_number }}</span>
+                                <span class="fw-bold text-dark font-monospace">{{ $p->purchase_number ?? ('#' . $p->id) }}</span>
                             </td>
-                            <td>{{ \Carbon\Carbon::parse($p->purchase_date)->format('d M, Y') }}</td>
+                            <td>{{ $p->purchase_date ? \Carbon\Carbon::parse($p->purchase_date)->format('d M, Y') : '-' }}</td>
                             <td>
                                 <span class="fw-semibold text-dark">{{ $p->supplier->name ?? 'Deleted Supplier' }}</span>
                                 @if($p->supplier && $p->supplier->phone)
@@ -186,13 +188,13 @@
                                 <span class="badge bg-light text-dark border">{{ $p->warehouse->name ?? 'Default' }}</span>
                             </td>
                             <td>
-                                <span class="badge bg-secondary bg-opacity-10 text-dark border">{{ $p->items->count() }} items ({{ $p->items->sum('quantity') }} units)</span>
+                                <span class="badge bg-secondary bg-opacity-10 text-dark border">{{ $p->items ? $p->items->count() : 0 }} items ({{ $p->items ? $p->items->sum('quantity') : 0 }} units)</span>
                             </td>
                             <td class="text-end fw-bold">
-                                Rs. {{ number_format($p->total_cost, 2) }}
+                                Rs. {{ number_format($pTotal, 2) }}
                             </td>
                             <td class="text-end fw-semibold text-success">
-                                Rs. {{ number_format($p->paid_amount, 2) }}
+                                Rs. {{ number_format($pPaid, 2) }}
                             </td>
                             <td class="text-end fw-semibold text-danger">
                                 Rs. {{ number_format($pDue, 2) }}
@@ -200,7 +202,7 @@
                             <td class="text-center">
                                 @if($p->payment_status === 'Paid' || $pDue <= 0)
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Paid</span>
-                                @elseif($p->payment_status === 'Partial' || $p->paid_amount > 0)
+                                @elseif($p->payment_status === 'Partial' || $pPaid > 0)
                                     <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25">Partial</span>
                                 @else
                                     <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Due</span>

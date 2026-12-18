@@ -17,15 +17,11 @@
         @error('password') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div class="form-check">
-            <input type="checkbox" class="form-check-input" id="remember_me" name="remember">
-            <label class="form-check-label small" for="remember_me">Remember me</label>
-        </div>
-        @if (Route::has('password.request'))
-            <a href="{{ route('password.request') }}" class="text-decoration-none small fw-medium">Forgot password?</a>
-        @endif
+    @if (Route::has('password.request'))
+    <div class="d-flex justify-content-end align-items-center mb-4">
+        <a href="{{ route('password.request') }}" class="text-decoration-none small fw-medium">Forgot password?</a>
     </div>
+    @endif
 
     <button type="submit" class="btn btn-primary w-100">Sign In</button>
 

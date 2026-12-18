@@ -595,8 +595,10 @@ class ReportController extends Controller
     public function purchases(Request $request)
     {
         $query = Purchase::with(['supplier', 'warehouse', 'items.product']);
-        if (!$request->boolean('include_cancelled')) {
-            $query->where('is_cancelled', false);
+        if (!$request->boolean('include_cancelled') && \Illuminate\Support\Facades\Schema::hasColumn('purchases', 'is_cancelled')) {
+            $query->where(function ($q) {
+                $q->where('is_cancelled', false)->orWhereNull('is_cancelled');
+            });
         }
 
         if ($request->filled('from')) {
@@ -617,16 +619,16 @@ class ReportController extends Controller
 
         $purchases = $query->latest('purchase_date')->latest('id')->get();
 
-        $totalPurchases = $purchases->sum('total_cost');
-        $totalPaid = $purchases->sum('paid_amount');
-        $totalDue = $totalPurchases - $totalPaid;
+        $totalPurchases = (float) $purchases->sum('total_cost');
+        $totalPaid = (float) $purchases->sum('paid_amount');
+        $totalDue = max(0, $totalPurchases - $totalPaid);
         $totalItemsCount = 0;
         foreach ($purchases as $p) {
-            $totalItemsCount += $p->items->sum('quantity');
+            $totalItemsCount += (float) ($p->items ? $p->items->sum('quantity') : 0);
         }
 
         $suppliers = Supplier::orderBy('name')->get();
-        $warehouses = Warehouse::where('status', true)->orWhere('status', 'active')->get();
+        $warehouses = Warehouse::where('status', true)->orderBy('name')->get();
 
         return view('reports.purchases', compact(
             'purchases',
